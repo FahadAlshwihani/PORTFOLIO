@@ -1,5 +1,5 @@
 const EMPTY_IMAGES = Object.freeze([]);
-const EMPTY_MEDIA = Object.freeze({ type: 'none', items: EMPTY_IMAGES });
+const EMPTY_MEDIA = Object.freeze({ type: 'none', items: EMPTY_IMAGES, preview: null });
 const NATURAL_SORT_OPTIONS = { numeric: true, sensitivity: 'base' };
 
 const normalizeFilename = (filename) => {
@@ -57,6 +57,8 @@ export const createProjectMediaManifest = (context) => {
 
     const videos = sortAssets(assets.videos);
     const images = sortAssets(assets.images);
+    const preview = images.find((image) => /^preview\.(?:png|jpe?g|webp|avif)$/i.test(image.filename)) || null;
+    const galleryImages = images.filter((image) => image !== preview);
 
     // A real MP4 is the explicit source of truth for a video-first project.
     // Images remain available only when no showcase video exists, which keeps
@@ -67,17 +69,22 @@ export const createProjectMediaManifest = (context) => {
         type: 'video',
         src: videos[0].src,
         filename: videos[0].filename,
+        preview,
       });
-    } else if (images.length > 0) {
+    } else if (galleryImages.length > 0 || preview) {
       manifest[projectSlug] = Object.freeze({
         type: 'images',
-        items: Object.freeze(images),
+        items: Object.freeze(galleryImages.length > 0 ? galleryImages : images),
+        preview: preview || galleryImages[0] || images[0],
       });
     }
   });
 
   return Object.freeze(manifest);
 };
+
+export const getProjectPreviewFromManifest = (manifest, projectSlug) =>
+  getProjectMediaFromManifest(manifest, projectSlug).preview || null;
 
 export const getProjectMediaFromManifest = (manifest, projectSlug) => {
   if (!projectSlug || typeof projectSlug !== 'string') return EMPTY_MEDIA;

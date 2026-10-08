@@ -2,6 +2,7 @@ import {
   createProjectMediaManifest,
   getProjectImageAlt,
   getProjectMediaFromManifest,
+  getProjectPreviewFromManifest,
 } from './projectMediaManifest';
 
 const mediaContext = require.context(
@@ -16,6 +17,10 @@ const PROJECT_MEDIA_MANIFEST = createProjectMediaManifest(mediaContext);
 
 export const getProjectMedia = (projectSlug) => (
   getProjectMediaFromManifest(PROJECT_MEDIA_MANIFEST, projectSlug)
+);
+
+export const getProjectPreview = (projectSlug) => (
+  getProjectPreviewFromManifest(PROJECT_MEDIA_MANIFEST, projectSlug)
 );
 
 export { getProjectImageAlt };

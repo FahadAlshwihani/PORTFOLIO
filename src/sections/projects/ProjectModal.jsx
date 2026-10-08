@@ -379,6 +379,7 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
                   <video
                     ref={videoRef}
                     src={media.src}
+                    poster={media.preview?.src}
                     controls
                     playsInline
                     preload="metadata"

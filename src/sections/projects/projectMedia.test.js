@@ -2,6 +2,7 @@ import {
   createProjectMediaManifest,
   getProjectImageAlt,
   getProjectMediaFromManifest,
+  getProjectPreviewFromManifest,
 } from './projectMediaManifest';
 
 const createMockContext = (modules) => {
@@ -16,6 +17,8 @@ describe('project media manifest', () => {
     './aarc/2-home.webp': { default: '/assets/2-home.webp' },
     './aarc/01-cover.png': '/assets/01-cover.png',
     './aarc/AARC.mp4': '/assets/AARC.mp4',
+    './aarc/preview.webp': '/assets/aarc-preview.webp',
+    './shahm-law/preview.webp': '/assets/shahm-preview.webp',
     './shahm-law/10-services.jpg': '/assets/shahm-services.jpg',
     './shahm-law/2-home.jpg': { default: '/assets/shahm-home.jpg' },
     './tripsplit/README.md': '/assets/README.md',
@@ -28,6 +31,7 @@ describe('project media manifest', () => {
       type: 'video',
       src: '/assets/AARC.mp4',
       filename: 'AARC.mp4',
+      preview: expect.objectContaining({ src: '/assets/aarc-preview.webp', filename: 'preview.webp' }),
     });
   });
 
@@ -37,6 +41,8 @@ describe('project media manifest', () => {
       '2-home.jpg',
       '10-services.jpg',
     ]);
+    expect(manifest['shahm-law'].preview.src).toBe('/assets/shahm-preview.webp');
+    expect(getProjectPreviewFromManifest(manifest, 'aarc').src).toBe('/assets/aarc-preview.webp');
   });
 
   test('omits empty and unsupported folders', () => {
@@ -45,8 +51,8 @@ describe('project media manifest', () => {
   });
 
   test('returns stable empty media for unknown or missing slugs', () => {
-    expect(getProjectMediaFromManifest(manifest, 'unknown-project')).toEqual({ type: 'none', items: [] });
-    expect(getProjectMediaFromManifest(manifest, '')).toEqual({ type: 'none', items: [] });
+    expect(getProjectMediaFromManifest(manifest, 'unknown-project')).toEqual({ type: 'none', items: [], preview: null });
+    expect(getProjectMediaFromManifest(manifest, '')).toEqual({ type: 'none', items: [], preview: null });
   });
 
   test('builds filename-derived alt text with translated project titles', () => {

@@ -4,7 +4,10 @@ Add media to the folder whose name exactly matches the project's `slug`.
 
 An MP4 makes that project video-first. Keep one showcase MP4 per project
 folder. When no MP4 exists, the modal falls back to the folder's screenshots.
-Videos use their native controls and the shared 16:9 preview frame.
+Videos use their native controls and a sibling `preview.webp` in the carousel
+and as the player's poster. Generate that cover from a representative MP4
+frame at 1280x720; avoid black frames, loading states, and transitions. The
+manifest excludes `preview.webp` from screenshot galleries automatically.
 
 For image-based projects, use a numeric filename prefix to control gallery
 order:
