@@ -2,7 +2,7 @@ jest.mock('./projectMedia', () => ({
   getProjectImageAlt: jest.fn(() => ''),
 }));
 
-import { copyShareUrl } from './ProjectModal';
+import { copyShareUrl } from './ProjectExpandedView';
 
 describe('project video share fallback', () => {
   const originalClipboard = navigator.clipboard;

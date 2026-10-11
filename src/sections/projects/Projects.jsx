@@ -6,20 +6,7 @@ import { getProjectMedia, getProjectPreview } from './projectMedia';
 import './Projects.css';
 
 const FlexCarousel = lazy(() => import('./FlexCarousel'));
-const ProjectModal = lazy(() => import('./ProjectModal'));
-
-const getFocusOrigin = (element) => {
-  const rect = element?.getBoundingClientRect();
-  if (!rect) return null;
-  const cardHeight = rect.height * (window.innerWidth <= 640 ? 0.42 : 0.5);
-  const cardWidth = Math.min(cardHeight * (16 / 9), rect.width * 0.88);
-  return {
-    left: rect.left + (rect.width - cardWidth) / 2,
-    top: rect.top + (rect.height - cardHeight) / 2,
-    width: cardWidth,
-    height: cardHeight,
-  };
-};
+const ProjectExpandedView = lazy(() => import('./ProjectExpandedView'));
 
 const Projects = () => {
   const { t, i18n } = useTranslation();
@@ -27,7 +14,6 @@ const Projects = () => {
   const direction = i18n.dir();
   const sectionRef = useRef(null);
   const carouselRef = useRef(null);
-  const openTimerRef = useRef(null);
   const originRectRef = useRef(null);
   const [carouselReady, setCarouselReady] = useState(false);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -65,26 +51,26 @@ const Projects = () => {
     return () => observer.disconnect();
   }, [carouselReady]);
 
-  useEffect(() => () => window.clearTimeout(openTimerRef.current), []);
+  const openProject = useCallback((index, originRect) => {
+    originRectRef.current = originRect;
+    setSelectedProject(index);
+  }, []);
 
-  const openProject = useCallback((index) => {
-    window.clearTimeout(openTimerRef.current);
-    originRectRef.current = getFocusOrigin(carouselRef.current?.getElement());
-    openTimerRef.current = window.setTimeout(() => setSelectedProject(index), reducedMotion ? 0 : 360);
-  }, [reducedMotion]);
-
-  const closeProject = useCallback(() => {
+  const finishClosingProject = useCallback(() => {
     setSelectedProject(null);
     carouselRef.current?.closeFocus();
     window.requestAnimationFrame(() => carouselRef.current?.focus());
   }, []);
+
+  const showCarouselCard = useCallback(() => carouselRef.current?.setDetailOpen(false), []);
+  const hideCarouselCard = useCallback(() => carouselRef.current?.setDetailOpen(true), []);
 
   const activeProject = selectedProject === null ? null : projects[selectedProject];
 
   return (
     <section ref={sectionRef} className="projects-section">
       <div className="projects-inner">
-        <div className="projects-heading">
+        <div className="projects-heading projects-content-boundary">
           <Reveal as="p" preset="subtitle" className="projects-eyebrow" resetOnExit>{t('projects.eyebrow')}</Reveal>
           <Reveal as="h2" preset="title" className="projects-title" delay={0.08} resetOnExit>{t('projects.title')}</Reveal>
           <Reveal as="p" preset="paragraph" className="projects-subtitle" delay={0.16} resetOnExit>{t('projects.subtitle')}</Reveal>
@@ -106,7 +92,8 @@ const Projects = () => {
                 focusOnClick
                 captions
                 captureWheel={false}
-                onSelect={(_, item) => openProject(item.projectIndex)}
+                suspended={selectedProject !== null}
+                onSelect={(_, item, originRect) => openProject(item.projectIndex, originRect)}
                 ariaLabel={t('projects.carouselLabel')}
                 previousLabel={t('projects.previousProject')}
                 nextLabel={t('projects.nextProject')}
@@ -117,17 +104,19 @@ const Projects = () => {
           )}
         </div>
 
-        <p className="projects-carousel-hint" dir={direction}>{t('projects.carouselHint')}</p>
+        <p className="projects-carousel-hint projects-content-boundary" dir={direction}>{t('projects.carouselHint')}</p>
       </div>
 
       {activeProject && (
         <Suspense fallback={null}>
-          <ProjectModal
+          <ProjectExpandedView
             project={activeProject}
             media={getProjectMedia(activeProject.slug)}
             originRect={originRectRef.current}
             reducedMotion={reducedMotion}
-            onClose={closeProject}
+            onHandoffReady={hideCarouselCard}
+            onCloseStart={showCarouselCard}
+            onClosed={finishClosingProject}
             t={t}
           />
         </Suspense>

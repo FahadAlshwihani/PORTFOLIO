@@ -49,34 +49,39 @@ export const copyShareUrl = async (url) => {
   if (!copied) throw new Error('Unable to copy project share URL');
 };
 
-// Container-transform open/close: the panel is FLIP-animated between the
-// clicked directory item's rect (origin) and its natural centered rect,
-// using gsap (already a project dependency) instead of hand-rolled rAF
-// double-buffering. Reduced motion skips straight to the settled state.
-//
-// Blocks that make up the case file's own internal reveal cascade, queried
-// fresh per-open since which sections a given project actually renders is
-// conditional (gallery/architecture/highlights/etc. may or may not exist).
-// `.project-case-section` covers every mid-body block uniformly (Overview,
-// Architecture, Highlights, Challenges, Solutions, Technologies, Gallery,
-// Links) in DOM order, so the last one is always the Links/buttons section
-// regardless of which optional sections a project has — which is exactly
-// the "buttons always last" behavior, without hardcoding section names.
+// The WebGL card and the HTML case study share one visual handoff. A native
+// preview layer starts at the exact focused-card rectangle reported by OGL,
+// travels to the real media frame, then yields to the video/gallery. The
+// carousel stays mounted underneath and its matching GPU card is hidden only
+// while this layer is covering it. Closing plays the same timeline backward.
 const CONTENT_SELECTOR = '.project-case-header, .project-case-info, .project-case-media-block, .project-case-section';
 
-const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t }) => {
-  const backdropRef = useRef(null);
-  const panelRef = useRef(null);
+const ProjectExpandedView = ({
+  project,
+  media,
+  originRect,
+  reducedMotion,
+  onHandoffReady,
+  onCloseStart,
+  onClosed,
+  t,
+}) => {
+  const stageRef = useRef(null);
+  const surfaceRef = useRef(null);
+  const scrollRef = useRef(null);
+  const previewRef = useRef(null);
+  const mediaFrameRef = useRef(null);
   const closeBtnRef = useRef(null);
   const closingRef = useRef(false);
   const tlRef = useRef(null);
-  const buildTimelineRef = useRef(null);
-  const lastRectRef = useRef(null);
-  const ctxRef = useRef(null);
-  const onCloseRef = useRef(onClose);
+  const onClosedRef = useRef(onClosed);
+  const onCloseStartRef = useRef(onCloseStart);
+  const onHandoffReadyRef = useRef(onHandoffReady);
   const videoRef = useRef(null);
   const shareFeedbackTimerRef = useRef(null);
-  onCloseRef.current = onClose;
+  onClosedRef.current = onClosed;
+  onCloseStartRef.current = onCloseStart;
+  onHandoffReadyRef.current = onHandoffReady;
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [shareStatus, setShareStatus] = useState('');
   const gallery = media.type === 'images' ? media.items : [];
@@ -99,6 +104,22 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
     }
   }, [project.slug, media.type, media.src]);
 
+  // Lock page scrolling without letting the disappearing browser scrollbar
+  // widen the carousel underneath the shared-element handoff. Logical
+  // padding keeps the compensation correct in both LTR and RTL.
+  useLayoutEffect(() => {
+    const body = document.body;
+    const previousOverflow = body.style.overflow;
+    const previousPaddingInlineEnd = body.style.paddingInlineEnd;
+    const scrollbarWidth = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth) body.style.paddingInlineEnd = `${scrollbarWidth}px`;
+    return () => {
+      body.style.overflow = previousOverflow;
+      body.style.paddingInlineEnd = previousPaddingInlineEnd;
+    };
+  }, []);
+
   // Closing mirrors opening exactly because it IS the same timeline, played
   // backward — the container-transform, the content stagger, and the
   // buttons-last gap all reverse in lockstep with no separately hand-tuned
@@ -117,129 +138,79 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
     }
 
     if (reducedMotion || !tlRef.current) {
-      onCloseRef.current();
+      onCloseStartRef.current?.();
+      onClosedRef.current();
       return;
     }
-
-    // The panel's on-screen rect can drift from what was measured at open
-    // time (window resize, orientation change — scroll lock doesn't prevent
-    // either), which would otherwise make the close animation collapse
-    // toward a stale origin. Re-measure and only rebuild the container-
-    // transform tween (same durations/eases, fresh coordinates) when the
-    // rect has actually changed, so the common case (no resize) is unaffected.
-    const panel = panelRef.current;
-    if (panel && buildTimelineRef.current && ctxRef.current) {
-      const fresh = panel.getBoundingClientRect();
-      const last = lastRectRef.current;
-      const stale =
-        !last ||
-        Math.abs(fresh.left - last.left) > 0.5 ||
-        Math.abs(fresh.top - last.top) > 0.5 ||
-        Math.abs(fresh.width - last.width) > 0.5 ||
-        Math.abs(fresh.height - last.height) > 0.5;
-
-      if (stale) {
-        const wasProgress = tlRef.current.progress();
-        tlRef.current.kill();
-        let rebuilt = null;
-        ctxRef.current.add(() => {
-          rebuilt = buildTimelineRef.current(fresh);
-        });
-        rebuilt.progress(wasProgress);
-        tlRef.current = rebuilt;
-        lastRectRef.current = fresh;
-      }
-    }
-
+    onCloseStartRef.current?.();
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
     tlRef.current.reverse();
   }, [reducedMotion]);
 
   useLayoutEffect(() => {
-    const panel = panelRef.current;
-    const backdrop = backdropRef.current;
-    if (!panel || !backdrop) return undefined;
+    const stage = stageRef.current;
+    const surface = surfaceRef.current;
+    const preview = previewRef.current;
+    const mediaFrame = mediaFrameRef.current;
+    if (!stage || !surface || !preview || !mediaFrame) return undefined;
 
     if (reducedMotion || !originRect) {
-      gsap.set(panel, { x: 0, y: 0, scale: 1, opacity: 1 });
-      gsap.set(backdrop, { opacity: 1 });
+      gsap.set([stage, surface], { opacity: 1 });
+      gsap.set(preview, { opacity: 0 });
+      onHandoffReadyRef.current?.();
       closeBtnRef.current?.focus();
       return undefined;
     }
 
-    const contentBlocks = Array.from(panel.querySelectorAll(CONTENT_SELECTOR));
+    const contentBlocks = Array.from(surface.querySelectorAll(CONTENT_SELECTOR));
     const buttonsBlock = contentBlocks.length ? contentBlocks[contentBlocks.length - 1] : null;
     const bodyBlocks = buttonsBlock ? contentBlocks.slice(0, -1) : contentBlocks;
 
-    // Builds the container-transform + content-cascade timeline from a given
-    // final rect. Extracted so requestClose can rebuild it with a freshly
-    // measured rect if the panel's position/size drifted since open (see
-    // the staleness check there) — same durations/eases every time, only
-    // the FLIP coordinates differ.
-    const buildTimeline = (finalRect) => {
+    const ctx = gsap.context(() => {
+      const finalRect = mediaFrame.getBoundingClientRect();
       const dx = (originRect.left + originRect.width / 2) - (finalRect.left + finalRect.width / 2);
       const dy = (originRect.top + originRect.height / 2) - (finalRect.top + finalRect.height / 2);
-      const sx = Math.max(originRect.width / finalRect.width, 0.05);
-      const sy = Math.max(originRect.height / finalRect.height, 0.05);
+      const scale = Math.max(originRect.width / finalRect.width, 0.05);
 
-      gsap.set(backdrop, { opacity: 0 });
-      gsap.set(panel, { x: dx, y: dy, scaleX: sx, scaleY: sy, opacity: 0 });
-      if (bodyBlocks.length) gsap.set(bodyBlocks, { opacity: 0, y: 16 });
-      if (buttonsBlock) gsap.set(buttonsBlock, { opacity: 0, y: 12 });
+      gsap.set(stage, { opacity: 1 });
+      gsap.set(surface, { opacity: 0 });
+      gsap.set(preview, {
+        left: finalRect.left,
+        top: finalRect.top,
+        width: finalRect.width,
+        height: finalRect.height,
+        x: dx,
+        y: dy,
+        scale,
+        opacity: 1,
+      });
+      if (bodyBlocks.length) gsap.set(bodyBlocks, { opacity: 0, y: 14 });
+      if (buttonsBlock) gsap.set(buttonsBlock, { opacity: 0, y: 10 });
+
+      onHandoffReadyRef.current?.();
 
       const tl = gsap.timeline({
         paused: true,
         onComplete: () => closeBtnRef.current?.focus(),
-        onReverseComplete: () => onCloseRef.current(),
+        onReverseComplete: () => onClosedRef.current(),
       });
-
-      // Overlay fades in, the panel translates/scales up from the clicked
-      // paper while fading in (the existing container-transform), each
-      // slightly overlapping the one before it — "background settles" —
-      // then the content cascades in logical groups, each slightly
-      // overlapping the last, with buttons held back until everything
-      // else has visibly arrived.
-      tl.to(backdrop, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 0);
-      tl.to(panel, { x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, duration: 0.36, ease: 'power3.out' }, 0.05);
-
+      tl.to(surface, { opacity: 1, duration: 0.28, ease: 'power2.out' }, 0);
+      tl.to(preview, { x: 0, y: 0, scale: 1, duration: 0.62, ease: 'power4.inOut' }, 0);
       if (bodyBlocks.length) {
-        tl.to(
-          bodyBlocks,
-          { opacity: 1, y: 0, duration: 0.42, ease: 'power2.out', stagger: { each: 0.07, from: 'start' } },
-          0.26
-        );
+        tl.to(bodyBlocks, { opacity: 1, y: 0, duration: 0.38, ease: 'power3.out', stagger: 0.035 }, 0.24);
       }
-      if (buttonsBlock) {
-        tl.to(buttonsBlock, { opacity: 1, y: 0, duration: 0.36, ease: 'power2.out' }, '+=0.08');
-      }
+      tl.to(preview, { opacity: 0, duration: 0.16, ease: 'power1.out' }, 0.54);
+      if (buttonsBlock) tl.to(buttonsBlock, { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out' }, 0.48);
 
-      return tl;
-    };
-
-    const ctx = gsap.context(() => {
-      const finalRect = panel.getBoundingClientRect();
-      const tl = buildTimeline(finalRect);
       tlRef.current = tl;
-      buildTimelineRef.current = buildTimeline;
-      lastRectRef.current = finalRect;
       tl.play(0);
-    });
-    ctxRef.current = ctx;
+    }, stage);
 
     return () => {
       ctx.revert();
       tlRef.current = null;
-      buildTimelineRef.current = null;
-      ctxRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
   }, []);
 
   useEffect(() => {
@@ -249,8 +220,8 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
         requestClose();
         return;
       }
-      if (e.key !== 'Tab' || !panelRef.current) return;
-      const focusables = panelRef.current.querySelectorAll(FOCUSABLE_SELECTOR);
+      if (e.key !== 'Tab' || !surfaceRef.current) return;
+      const focusables = surfaceRef.current.querySelectorAll(FOCUSABLE_SELECTOR);
       if (!focusables.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -323,20 +294,24 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
     shareFeedbackTimerRef.current = window.setTimeout(() => setShareStatus(''), 2400);
   };
 
+  const transitionPreview = media.type === 'video' ? media.preview?.src : activeImage?.src;
+
   return (
-    <div className="project-modal-backdrop" ref={backdropRef} onClick={requestClose}>
+    <div className="project-expanded-stage" ref={stageRef}>
+      <div className="project-expanded-preview" ref={previewRef} aria-hidden="true">
+        {transitionPreview && <img src={transitionPreview} alt="" />}
+      </div>
       <div
-        className="project-modal-panel"
-        ref={panelRef}
+        className="project-expanded-surface"
+        ref={surfaceRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="project-modal-title"
-        onClick={(e) => e.stopPropagation()}
+        aria-labelledby="project-expanded-title"
       >
         {/* Decorative only — the project name tiled at ~2% opacity, giving
             the case file a faint printed-paper depth without distracting
             from the content in front of it. */}
-        <div className="project-modal-watermark" aria-hidden="true">
+        <div className="project-expanded-watermark" aria-hidden="true">
           {Array.from({ length: 24 }).map((_, i) => (
             <span key={i}>{project.title}</span>
           ))}
@@ -344,7 +319,7 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
 
         <button
           type="button"
-          className="project-modal-close"
+          className="project-expanded-close"
           onClick={requestClose}
           ref={closeBtnRef}
           aria-label={t('projects.closeModal')}
@@ -354,10 +329,10 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
           </svg>
         </button>
 
-        <div className="project-modal-scroll">
+        <div className="project-expanded-scroll" ref={scrollRef}>
           <div className="project-case">
             <header className="project-case-header">
-              <h3 id="project-modal-title" className="project-case-title">{project.title}</h3>
+              <h3 id="project-expanded-title" className="project-case-title">{project.title}</h3>
               {project.subtitle && <p className="project-case-subtitle">{project.subtitle}</p>}
               {project.badge && <span className="project-case-badge">{project.badge}</span>}
             </header>
@@ -375,7 +350,7 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
 
             {media.type === 'video' && (
               <div className="project-case-media-block">
-                <div className="project-case-media project-case-media--video">
+                <div ref={mediaFrameRef} className="project-case-media project-case-media--video">
                   <video
                     ref={videoRef}
                     src={media.src}
@@ -408,7 +383,7 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
 
             {media.type === 'images' && activeImage && (
               <div className="project-case-media-block">
-                <div className="project-case-media project-case-media--images">
+                <div ref={mediaFrameRef} className="project-case-media project-case-media--images">
                   <img src={activeImage.src} alt={activeImageAlt} decoding="async" />
                 </div>
               </div>
@@ -534,4 +509,4 @@ const ProjectModal = ({ project, media, originRect, reducedMotion, onClose, t })
   );
 };
 
-export default ProjectModal;
+export default ProjectExpandedView;

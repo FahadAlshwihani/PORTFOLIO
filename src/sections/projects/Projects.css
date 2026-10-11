@@ -1,42 +1,50 @@
 /* ============================================================
-   PROJECT CASE FILE
-   An editorial document, not a dashboard modal — solid paper-
-   dark background (no glassmorphism), no card-in-card framing,
-   no drop shadows. Hierarchy comes from typography, generous
-   whitespace, and a faint tiled watermark, matching the
-   Terminal/Editorial/Timeline identity of the rest of the site.
+   IN-PLACE PROJECT CASE STUDY
+   A viewport-filling continuation of the selected carousel card.
+   There is no backdrop or detached modal panel: the preview itself
+   travels from the WebGL card into the real HTML media frame.
    ============================================================ */
 
-.project-modal-backdrop {
+.project-expanded-stage {
   position: fixed;
   inset: 0;
   z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  background: rgba(0, 0, 0, .78);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  overflow: hidden;
+  isolation: isolate;
 }
 
-.project-modal-panel {
-  position: relative;
-  width: min(92vw, 880px);
-  max-height: min(88vh, 820px);
-  display: flex;
-  flex-direction: column;
+.project-expanded-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   background: #0a0a0d;
-  border-radius: 16px;
   overflow: hidden;
+  opacity: 0;
+}
+
+.project-expanded-preview {
+  position: fixed;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: 12px;
   transform-origin: center;
+  pointer-events: none;
+  background: #000;
+}
+
+.project-expanded-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* Decorative tiled watermark — the project name repeated at ~2%
    opacity, giving the page a faint printed-paper depth. Rotated
    slightly like a stamp; scaled up so it still covers the corners
    once rotated. */
-.project-modal-watermark {
+.project-expanded-watermark {
   position: absolute;
   inset: -20%;
   z-index: 0;
@@ -51,7 +59,7 @@
   opacity: .02;
 }
 
-.project-modal-watermark span {
+.project-expanded-watermark span {
   font-family: var(--font-mono);
   font-size: 1.6rem;
   font-weight: 700;
@@ -59,41 +67,52 @@
   color: #fff;
 }
 
-.project-modal-close {
+.project-expanded-close {
   all: unset;
   box-sizing: border-box;
   position: absolute;
-  top: 1.25rem;
-  inset-inline-end: 1.25rem;
-  z-index: 2;
-  width: 32px;
-  height: 32px;
+  top: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  z-index: 5;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, .6);
+  color: rgba(255, 255, 255, .72);
+  background: rgba(10, 10, 13, .82);
+  border-radius: 50%;
   cursor: pointer;
   transition: color .2s ease;
 }
 
-.project-modal-close:hover {
+.project-expanded-close:hover {
   color: #fff;
 }
 
-.project-modal-close:focus-visible {
+.project-expanded-close:focus-visible {
   outline: 2px solid #5227FF;
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-.project-modal-scroll {
+.project-expanded-scroll {
   position: relative;
-  z-index: 1;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .project-case {
+  width: min(100%, 76rem);
+  min-width: 0;
+  margin-inline: auto;
   padding: clamp(2rem, 5vw, 3.5rem);
+  padding-block-start: clamp(4.5rem, 7vw, 6rem);
+  padding-block-end: max(clamp(3.5rem, 7vw, 6rem), env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: clamp(2.25rem, 4vw, 3rem);
@@ -477,34 +496,12 @@ a.project-case-link:focus-visible {
   }
 }
 
-/* ── Tablet ≤900px: slightly narrower panel ──────────────── */
-
-@media (max-width: 900px) {
-  .project-modal-panel {
-    width: min(94vw, 640px);
-  }
-}
-
-/* ── Mobile ≤640px: near-fullscreen with comfortable padding ── */
+/* ── Mobile ≤640px: full-height single-column case study ───── */
 
 @media (max-width: 640px) {
-  .project-modal-backdrop {
-    padding: 1rem;
-  }
-
-  .project-modal-panel {
-    width: 100%;
-    max-width: none;
-    max-height: calc(100dvh - 2rem);
-    border-radius: 14px;
-  }
-
   .project-case {
-    padding: clamp(1.5rem, 6vw, 2rem);
-  }
-
-  .project-case-media--images {
-    aspect-ratio: 16 / 11;
+    padding-inline: clamp(1rem, 5vw, 1.5rem);
+    padding-block-start: max(4.75rem, calc(env(safe-area-inset-top) + 4rem));
   }
 
   .project-case-media-actions {
@@ -529,10 +526,17 @@ a.project-case-link:focus-visible {
 
 .projects-inner {
   position: relative;
+  width: 100%;
+  min-width: 0;
+  padding-block: clamp(6rem, 10vw, 9rem);
+  box-sizing: border-box;
+}
+
+.projects-content-boundary {
   width: min(var(--page-content-width, 92vw), 100%);
   max-width: 100%;
   margin-inline: auto;
-  padding: clamp(6rem, 10vw, 9rem) var(--page-content-gutter, clamp(1rem, 4vw, 5rem));
+  padding-inline: var(--page-content-gutter, clamp(1rem, 4vw, 5rem));
   box-sizing: border-box;
 }
 
@@ -591,10 +595,7 @@ a.project-case-link:focus-visible {
   min-width: 0;
   height: clamp(29rem, 45vw, 42rem);
   overflow: clip;
-  border-block: 1px solid rgba(255, 255, 255, .07);
-  background:
-    radial-gradient(circle at 50% 50%, rgba(82, 39, 255, .1), transparent 45%),
-    linear-gradient(180deg, rgba(255, 255, 255, .018), transparent 25%, transparent 75%, rgba(255, 255, 255, .018));
+  background: transparent;
   contain: layout paint;
 }
 
@@ -624,6 +625,9 @@ a.project-case-link:focus-visible {
 @media (max-width: 900px) {
   .projects-inner {
     width: 100%;
+  }
+
+  .projects-content-boundary {
     padding-inline: clamp(1rem, 4vw, 2.5rem);
   }
 
@@ -635,6 +639,9 @@ a.project-case-link:focus-visible {
 @media (max-width: 640px) {
   .projects-inner {
     padding-block: 5.5rem;
+  }
+
+  .projects-content-boundary {
     padding-inline: 1rem;
   }
 

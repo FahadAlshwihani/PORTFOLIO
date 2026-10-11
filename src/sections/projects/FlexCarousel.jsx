@@ -57,10 +57,11 @@ const Digits = ({ value }) => (
 const FlexCarousel = forwardRef(({
   items = [], preset = 'liquid', intro = 'rise', cardHeight = 0.5, gap = 12, radius = 12,
   fit = 'landscape', squeeze = 0.2, focusOnClick = true, captions = true,
-  captureWheel = false, onChange, onSelect, ariaLabel, previousLabel, nextLabel,
+  captureWheel = false, suspended = false, onChange, onSelect, ariaLabel, previousLabel, nextLabel,
   className = '', style,
 }, forwardedRef) => {
   const containerRef = useRef(null);
+  const fallbackCardRef = useRef(null);
   const engineRef = useRef(null);
   const itemsRef = useRef(items);
   const callbacksRef = useRef({ onChange, onSelect });
@@ -74,10 +75,11 @@ const FlexCarousel = forwardRef(({
 
   itemsRef.current = items;
   callbacksRef.current = { onChange, onSelect };
-  settingsRef.current = { intro, cardHeight, gap, radius, fit, squeeze, focusOnClick, captureWheel, ...base };
+  settingsRef.current = { intro, cardHeight, gap, radius, fit, squeeze, focusOnClick, captureWheel, suspended, ...base };
 
   useImperativeHandle(forwardedRef, () => ({
     closeFocus: () => engineRef.current?.closeFocus(),
+    setDetailOpen: (value) => engineRef.current?.setDetailOpen(value),
     focus: () => containerRef.current?.focus(),
     getElement: () => containerRef.current,
   }), []);
@@ -127,6 +129,7 @@ const FlexCarousel = forwardRef(({
     const anisotropy = renderer.getExtension('EXT_texture_filter_anisotropic') ? 8 : 0;
     let slots = [], width = 1, height = 1, pos = 0, goal = 0, velocity = 0, raf = 0, last = performance.now();
     let visible = true, alive = true, dirty = true, activeIndex = -1, layout = null, resnap = false, instances = [], hover = '';
+    let pendingSelection = -1, detailOpen = false;
     let introT = 0, introRunning = true, introDone = false, introReadyAt = performance.now();
     const focus = { index: -1, t: 0, v: 0, target: 0 };
     const pointer = { x: 0, y: 0, down: false, over: false, dragging: false, touch: false, id: -1, startX: 0, startY: 0, startPos: 0, samples: [] };
@@ -149,8 +152,9 @@ const FlexCarousel = forwardRef(({
     };
     const closeFocus = () => {
       if (!focus.target) return false;
-      focus.target = 0; setFocusOpen(false); dirty = true; start(); return true;
+      pendingSelection = -1; focus.target = 0; setFocusOpen(false); dirty = true; start(); return true;
     };
+    const setDetailOpen = (value) => { detailOpen = Boolean(value); dirty = true; start(); };
     const setItems = (next) => {
       slots.forEach(disposeSlot); slots = next.map(loadSlot); activeIndex = -1; layout = null; resnap = true;
       focus.target = 0; focus.t = 0; focus.v = 0; setFocusOpen(false);
@@ -230,47 +234,79 @@ const FlexCarousel = forwardRef(({
         });
         draws.sort((a, b) => Math.abs(b.rel) - Math.abs(a.rel)); let first = true;
         cardProgram.uniforms.uResolution.value = [width, height]; cardProgram.uniforms.uDpr.value = renderer.dpr; cardProgram.uniforms.uRadius.value = settings.radius;
-        draws.forEach((draw) => { const slot = slots[draw.index]; cardProgram.uniforms.tMap.value = slot.texture; cardProgram.uniforms.uRect.value = [draw.x, draw.y, draw.cw + 2, draw.ch + 2]; cardProgram.uniforms.uSize.value = [draw.cw, draw.ch]; cardProgram.uniforms.uImage.value = slot.size; cardProgram.uniforms.uAlpha.value = draw.alpha; cardProgram.uniforms.uReady.value = slot.ready; cardProgram.uniforms.uShift.value = reduced ? 0 : Math.max(-1, Math.min(1, draw.rel / (width * 0.75))); cardProgram.uniforms.uPlaceholder.value = slot.color; renderer.render({ scene: cardMesh, target, clear: first }); first = false; instances.push({ index: draw.index, x0: draw.x - draw.cw / 2, x1: draw.x + draw.cw / 2, y0: draw.y - draw.ch / 2, y1: draw.y + draw.ch / 2 }); });
+        draws.forEach((draw) => { const slot = slots[draw.index]; cardProgram.uniforms.tMap.value = slot.texture; cardProgram.uniforms.uRect.value = [draw.x, draw.y, draw.cw + 2, draw.ch + 2]; cardProgram.uniforms.uSize.value = [draw.cw, draw.ch]; cardProgram.uniforms.uImage.value = slot.size; cardProgram.uniforms.uAlpha.value = detailOpen && draw.index === focus.index && Math.abs(draw.rel) < draw.cw ? 0 : draw.alpha; cardProgram.uniforms.uReady.value = slot.ready; cardProgram.uniforms.uShift.value = reduced ? 0 : Math.max(-1, Math.min(1, draw.rel / (width * 0.75))); cardProgram.uniforms.uPlaceholder.value = slot.color; renderer.render({ scene: cardMesh, target, clear: first }); first = false; instances.push({ index: draw.index, x0: draw.x - draw.cw / 2, x1: draw.x + draw.cw / 2, y0: draw.y - draw.ch / 2, y1: draw.y + draw.ch / 2, rel: draw.rel }); });
         if (first) { renderer.bindFramebuffer(target); gl.viewport(0, 0, target.width, target.height); gl.clear(gl.COLOR_BUFFER_BIT); }
         renderer.bindFramebuffer(); target.texture.bind(); gl.generateMipmap(gl.TEXTURE_2D);
         const halfW = settings.lensWidth * width / 2, halfH = settings.lensHeight * width / 2, inner = Math.max(4, settings.reach * (halfW + halfH) * 0.5);
         Object.assign(lensUniforms.uResolution, { value: [width, height] }); lensUniforms.uDpr.value = renderer.dpr; lensUniforms.uCenter.value = [width / 2, height / 2]; lensUniforms.uHalf.value = [Math.max(halfW, 1), Math.max(halfH, 1)]; lensUniforms.uAngle.value = settings.tilt * Math.PI / 180; lensUniforms.uExponent.value = 2 + Math.pow(1 - clamp01(settings.roundness), 1.5) * 10; lensUniforms.uInner.value = inner; lensUniforms.uOuter.value = inner * 1.6; lensUniforms.uFlow.value = settings.bend * (halfW + halfH) * 0.45; lensUniforms.uCurl.value = settings.curl === 'rise' ? 1 : settings.curl === 'fall' ? -1 : 0; lensUniforms.uDispersion.value = settings.dispersion * 0.12; lensUniforms.uStrength.value = strength * (1 - focusEase); lensUniforms.uSceneAlpha.value = sceneAlpha; renderer.render({ scene: lensMesh });
       }
+      if (pendingSelection >= 0 && focus.t >= 0.96) {
+        const focusedCard = instances
+          .filter((item) => item.index === pendingSelection)
+          .sort((a, b) => Math.abs(a.rel) - Math.abs(b.rel))[0];
+        if (focusedCard) {
+          const rect = container.getBoundingClientRect();
+          const index = pendingSelection;
+          pendingSelection = -1;
+          callbacksRef.current.onSelect?.(index, itemsRef.current[index], {
+            left: rect.left + focusedCard.x0,
+            top: rect.top + focusedCard.y0,
+            width: focusedCard.x1 - focusedCard.x0,
+            height: focusedCard.y1 - focusedCard.y0,
+          });
+        }
+      }
       let nextHover = '';
-      if (pointer.over && !pointer.dragging && introDone && settings.focusOnClick) { const hit = instances.find((item) => pointer.x >= item.x0 && pointer.x <= item.x1 && pointer.y >= item.y0 && pointer.y <= item.y1); nextHover = focus.target > 0 ? 'close' : hit ? 'open' : ''; }
+      if (!settings.suspended && pointer.over && !pointer.dragging && introDone && settings.focusOnClick) { const hit = instances.find((item) => pointer.x >= item.x0 && pointer.x <= item.x1 && pointer.y >= item.y0 && pointer.y <= item.y1); nextHover = focus.target > 0 ? 'close' : hit ? 'open' : ''; }
       if (nextHover !== hover) { hover = nextHover; if (hover) container.dataset.hover = hover; else delete container.dataset.hover; }
       if (visible && (animating || introRunning || dirty || pointer.down)) raf = requestAnimationFrame(frame);
     }
     const localPoint = (event) => { const rect = container.getBoundingClientRect(); return [event.clientX - rect.left, event.clientY - rect.top]; };
-    const pointerDown = (event) => { if (event.button !== undefined && event.button > 0) return; const [x, y] = localPoint(event); pointer.down = true; pointer.id = event.pointerId; pointer.touch = event.pointerType === 'touch'; pointer.startX = x; pointer.startY = y; pointer.x = x; pointer.y = y; pointer.startPos = pos; pointer.dragging = false; pointer.samples = [{ x, time: performance.now() }]; if (introRunning) introT = 1; dirty = true; start(); };
+    const pointerDown = (event) => { if (settingsRef.current.suspended || (event.button !== undefined && event.button > 0)) return; const [x, y] = localPoint(event); pointer.down = true; pointer.id = event.pointerId; pointer.touch = event.pointerType === 'touch'; pointer.startX = x; pointer.startY = y; pointer.x = x; pointer.y = y; pointer.startPos = pos; pointer.dragging = false; pointer.samples = [{ x, time: performance.now() }]; if (introRunning) introT = 1; dirty = true; start(); };
     const pointerMove = (event) => { const [x, y] = localPoint(event); pointer.x = x; pointer.y = y; pointer.over = true; if (pointer.down && event.pointerId === pointer.id) { const dx = x - pointer.startX, dy = y - pointer.startY, slop = pointer.touch ? 10 : 5; if (!pointer.dragging) { if (pointer.touch && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) { pointer.down = false; return; } if (Math.abs(dx) > slop) { pointer.dragging = true; pointer.startX = x; pointer.startPos = pos; closeFocus(); try { container.setPointerCapture(event.pointerId); } catch {} container.dataset.dragging = ''; } } if (pointer.dragging) { pos = pointer.startPos - (x - pointer.startX); goal = pos; velocity = 0; const time = performance.now(); pointer.samples.push({ x, time }); while (pointer.samples.length > 2 && time - pointer.samples[0].time > 100) pointer.samples.shift(); } } dirty = true; start(); };
-    const pointerUp = (event) => { if (!pointer.down || event.pointerId !== pointer.id) return; pointer.down = false; delete container.dataset.dragging; const m = metrics(settingsRef.current); if (pointer.dragging) { pointer.dragging = false; const first = pointer.samples[0], lastSample = pointer.samples[pointer.samples.length - 1], now = performance.now(); velocity = first && lastSample && lastSample.time > first.time && now - lastSample.time < 70 ? -((lastSample.x - first.x) / (lastSample.time - first.time)) * 1000 : 0; goal = snap(m, pos + velocity * 0.32); start(); return; } if (closeFocus()) return; const [x, y] = localPoint(event); const hit = instances.find((item) => x >= item.x0 && x <= item.x1 && y >= item.y0 && y <= item.y1); if (!hit) return; if (hit.index === activeIndex && Math.abs(goal - pos) < 2) { callbacksRef.current.onSelect?.(hit.index, itemsRef.current[hit.index]); if (settingsRef.current.focusOnClick) openFocus(hit.index); } else { const rel = (hit.x0 + hit.x1) / 2 - width / 2; goal = snap(m, pos + rel); start(); } };
+    const pointerUp = (event) => { if (!pointer.down || event.pointerId !== pointer.id) return; pointer.down = false; delete container.dataset.dragging; const m = metrics(settingsRef.current); if (pointer.dragging) { pointer.dragging = false; const first = pointer.samples[0], lastSample = pointer.samples[pointer.samples.length - 1], now = performance.now(); velocity = first && lastSample && lastSample.time > first.time && now - lastSample.time < 70 ? -((lastSample.x - first.x) / (lastSample.time - first.time)) * 1000 : 0; goal = snap(m, pos + velocity * 0.32); start(); return; } if (closeFocus()) return; const [x, y] = localPoint(event); const hit = instances.find((item) => x >= item.x0 && x <= item.x1 && y >= item.y0 && y <= item.y1); if (!hit) return; if (hit.index === activeIndex && Math.abs(goal - pos) < 2) { if (settingsRef.current.focusOnClick) { pendingSelection = hit.index; openFocus(hit.index); } else callbacksRef.current.onSelect?.(hit.index, itemsRef.current[hit.index]); } else { const rel = (hit.x0 + hit.x1) / 2 - width / 2; goal = snap(m, pos + rel); start(); } };
     const pointerLeave = () => { pointer.over = false; dirty = true; start(); };
     const pointerCancel = () => { pointer.down = false; pointer.dragging = false; delete container.dataset.dragging; goal = snap(metrics(settingsRef.current), pos); start(); };
-    const wheel = (event) => { if (event.ctrlKey) return; let dx = event.deltaX, dy = event.deltaY; if (event.shiftKey && Math.abs(dx) < Math.abs(dy)) { dx = dy; dy = 0; } const horizontal = Math.abs(dx) > Math.abs(dy); if (!horizontal && !settingsRef.current.captureWheel) return; event.preventDefault(); closeFocus(); goal += Math.max(-120, Math.min(120, horizontal ? dx : dy)) * 1.25; start(); };
-    const keyDown = (event) => { const m = metrics(settingsRef.current); if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); closeFocus(); step(m, 1); } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); closeFocus(); step(m, -1); } else if (event.key === 'Home') { event.preventDefault(); closeFocus(); goal += wrap(m.centers[0] - goal, m.loop); start(); } else if (event.key === 'End') { event.preventDefault(); closeFocus(); goal += wrap(m.centers[m.centers.length - 1] - goal, m.loop); start(); } else if (event.key === 'Escape') { if (closeFocus()) event.preventDefault(); } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (closeFocus() || activeIndex < 0) return; callbacksRef.current.onSelect?.(activeIndex, itemsRef.current[activeIndex]); openFocus(activeIndex); } };
+    const wheel = (event) => { if (settingsRef.current.suspended || event.ctrlKey) return; let dx = event.deltaX, dy = event.deltaY; if (event.shiftKey && Math.abs(dx) < Math.abs(dy)) { dx = dy; dy = 0; } const horizontal = Math.abs(dx) > Math.abs(dy); if (!horizontal && !settingsRef.current.captureWheel) return; event.preventDefault(); closeFocus(); goal += Math.max(-120, Math.min(120, horizontal ? dx : dy)) * 1.25; start(); };
+    const keyDown = (event) => { if (settingsRef.current.suspended) return; const m = metrics(settingsRef.current); if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); closeFocus(); step(m, 1); } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); closeFocus(); step(m, -1); } else if (event.key === 'Home') { event.preventDefault(); closeFocus(); goal += wrap(m.centers[0] - goal, m.loop); start(); } else if (event.key === 'End') { event.preventDefault(); closeFocus(); goal += wrap(m.centers[m.centers.length - 1] - goal, m.loop); start(); } else if (event.key === 'Escape') { if (closeFocus()) event.preventDefault(); } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (closeFocus() || activeIndex < 0) return; if (settingsRef.current.focusOnClick) { pendingSelection = activeIndex; openFocus(activeIndex); } else callbacksRef.current.onSelect?.(activeIndex, itemsRef.current[activeIndex]); } };
     const contextLost = (event) => { event.preventDefault(); alive = false; cancelAnimationFrame(raf); setFallback(true); setRevealed(true); };
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (!visible) cancelAnimationFrame(raf); else start(); }, { rootMargin: '180px 0px' });
     const resizeObserver = new ResizeObserver(resize);
     container.addEventListener('pointerdown', pointerDown); container.addEventListener('pointermove', pointerMove); container.addEventListener('pointerup', pointerUp); container.addEventListener('pointerleave', pointerLeave); container.addEventListener('pointercancel', pointerCancel); container.addEventListener('wheel', wheel, { passive: false }); container.addEventListener('keydown', keyDown); canvas.addEventListener('webglcontextlost', contextLost); observer.observe(container); resizeObserver.observe(container);
-    engineRef.current = { wake: () => { dirty = true; start(); }, setItems, closeFocus };
+    engineRef.current = { wake: () => { dirty = true; start(); }, setItems, closeFocus, setDetailOpen };
     resize(); setItems(itemsRef.current);
     return () => { alive = false; visible = false; engineRef.current = null; cancelAnimationFrame(raf); observer.disconnect(); resizeObserver.disconnect(); container.removeEventListener('pointerdown', pointerDown); container.removeEventListener('pointermove', pointerMove); container.removeEventListener('pointerup', pointerUp); container.removeEventListener('pointerleave', pointerLeave); container.removeEventListener('pointercancel', pointerCancel); container.removeEventListener('wheel', wheel); container.removeEventListener('keydown', keyDown); canvas.removeEventListener('webglcontextlost', contextLost); slots.forEach(disposeSlot); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); };
   }, []);
 
   const current = items[active] || items[0];
-  const selectFallback = () => current && callbacksRef.current.onSelect?.(active, current);
-  const moveFallback = (delta) => setActive((index) => { const next = (index + delta + items.length) % items.length; callbacksRef.current.onChange?.(next, items[next]); return next; });
+  const selectFallback = () => {
+    if (!current || suspended) return;
+    const rect = fallbackCardRef.current?.getBoundingClientRect();
+    callbacksRef.current.onSelect?.(active, current, rect ? {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    } : null);
+  };
+  const moveFallback = (delta) => {
+    if (suspended) return;
+    setActive((index) => {
+      const next = (index + delta + items.length) % items.length;
+      callbacksRef.current.onChange?.(next, items[next]);
+      return next;
+    });
+  };
 
   return (
-    <div ref={containerRef} className={`flex-carousel ${fallback ? 'is-fallback' : ''} ${className}`.trim()} style={{ ...style, '--flex-carousel-half': `${Math.min(Math.max(cardHeight, 0.05), 1) * 50}%` }} role="region" aria-roledescription="carousel" aria-label={ariaLabel} tabIndex={0}>
+    <div ref={containerRef} className={`flex-carousel ${fallback ? 'is-fallback' : ''} ${className}`.trim()} style={{ ...style, '--flex-carousel-half': `${Math.min(Math.max(cardHeight, 0.05), 1) * 50}%` }} role="region" aria-roledescription="carousel" aria-label={ariaLabel} aria-hidden={suspended || undefined} tabIndex={suspended ? -1 : 0}>
       {fallback && current && (
         <div className="flex-carousel__fallback">
-          <button type="button" className="flex-carousel__fallback-nav" onClick={() => moveFallback(-1)} aria-label={previousLabel}>←</button>
-          <button type="button" className="flex-carousel__fallback-card" onClick={selectFallback} aria-label={current.alt}>
+          <button type="button" className="flex-carousel__fallback-nav" onClick={() => moveFallback(-1)} aria-label={previousLabel} tabIndex={suspended ? -1 : 0}>←</button>
+          <button ref={fallbackCardRef} type="button" className="flex-carousel__fallback-card" onClick={selectFallback} aria-label={current.alt} tabIndex={suspended ? -1 : 0}>
             <img src={current.src} alt="" decoding="async" />
           </button>
-          <button type="button" className="flex-carousel__fallback-nav" onClick={() => moveFallback(1)} aria-label={nextLabel}>→</button>
+          <button type="button" className="flex-carousel__fallback-nav" onClick={() => moveFallback(1)} aria-label={nextLabel} tabIndex={suspended ? -1 : 0}>→</button>
         </div>
       )}
       {captions && current && (revealed || fallback) && (

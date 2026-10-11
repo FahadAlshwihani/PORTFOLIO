@@ -39,6 +39,6 @@ describe('FlexCarousel non-WebGL fallback', () => {
     expect(await screen.findByRole('button', { name: 'Second preview' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Second preview' }));
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(1, items[1]));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(1, items[1], expect.any(Object)));
   });
 });

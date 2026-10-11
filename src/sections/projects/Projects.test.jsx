@@ -7,6 +7,7 @@ const mockProjects = [
   { slug: 'shahm-law', title: 'Shahm Law', subtitle: 'Law firm CMS' },
 ];
 const mockCloseFocus = jest.fn();
+const mockSetDetailOpen = jest.fn();
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -41,29 +42,33 @@ jest.mock('./FlexCarousel', () => {
   return {
     __esModule: true,
     default: forwardRef(({ items, onSelect, ariaLabel }, ref) => {
-      useImperativeHandle(ref, () => ({ closeFocus: mockCloseFocus, focus: jest.fn(), getElement: () => global.document.body }));
+      useImperativeHandle(ref, () => ({ closeFocus: mockCloseFocus, setDetailOpen: mockSetDetailOpen, focus: jest.fn() }));
       return (
         <div role="region" aria-label={ariaLabel}>
           {items.map((item, index) => (
-            <button key={item.slug} type="button" onClick={() => onSelect(index, item)}>{item.title}</button>
+            <button key={item.slug} type="button" onClick={() => onSelect(index, item, { left: 10, top: 20, width: 320, height: 180 })}>{item.title}</button>
           ))}
         </div>
       );
     }),
   };
 });
-jest.mock('./ProjectModal', () => ({
+jest.mock('./ProjectExpandedView', () => ({
   __esModule: true,
-  default: ({ project, media, onClose }) => (
+  default: ({ project, media, onHandoffReady, onCloseStart, onClosed }) => (
     <div role="dialog" aria-label={project.title}>
       <span>{media.type}</span>
-      <button type="button" onClick={onClose}>close case</button>
+      <button type="button" onClick={onHandoffReady}>complete handoff</button>
+      <button type="button" onClick={() => { onCloseStart(); onClosed(); }}>close case</button>
     </div>
   ),
 }));
 
 describe('Projects carousel integration', () => {
-  beforeEach(() => mockCloseFocus.mockClear());
+  beforeEach(() => {
+    mockCloseFocus.mockClear();
+    mockSetDetailOpen.mockClear();
+  });
 
   test('renders every localized project once and opens the matching media case study', async () => {
     render(<Projects />);
@@ -83,6 +88,7 @@ describe('Projects carousel integration', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'close case' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(mockSetDetailOpen).toHaveBeenCalledWith(false);
     expect(mockCloseFocus).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'AARC' })).toBeInTheDocument();
   });
