@@ -590,13 +590,18 @@ a.project-case-link:focus-visible {
 }
 
 .projects-carousel-shell {
+  --projects-carousel-stage-height: clamp(29rem, 45vw, 42rem);
   position: relative;
   width: 100%;
   min-width: 0;
-  height: clamp(29rem, 45vw, 42rem);
-  overflow: clip;
+  min-height: var(--projects-carousel-stage-height);
+  overflow: visible;
   background: transparent;
-  contain: layout paint;
+  contain: layout;
+}
+
+.projects-carousel-shell .flex-carousel {
+  height: calc(var(--projects-carousel-stage-height) + var(--flex-carousel-render-gutter-top, 0px) + var(--flex-carousel-render-gutter-bottom, 0px));
 }
 
 .projects-carousel-skeleton {
@@ -632,7 +637,7 @@ a.project-case-link:focus-visible {
   }
 
   .projects-carousel-shell {
-    height: clamp(27rem, 68vw, 34rem);
+    --projects-carousel-stage-height: clamp(27rem, 68vw, 34rem);
   }
 }
 
@@ -646,7 +651,7 @@ a.project-case-link:focus-visible {
   }
 
   .projects-carousel-shell {
-    height: clamp(24rem, 112vw, 29rem);
+    --projects-carousel-stage-height: clamp(24rem, 112vw, 29rem);
     margin-inline: 0;
   }
 

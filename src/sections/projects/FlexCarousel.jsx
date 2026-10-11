@@ -11,6 +11,10 @@ const PRESETS = {
 const FIT_ASPECT = { portrait: 0.75, square: 1, landscape: 16 / 9 };
 const PIXEL_BUDGET = 3.2e6;
 const TAPS = 12;
+// max(smootherstep(t) + 0.35 * 16t²(1-t)²), matching the lens shader's
+// vertical lift plus swirl envelope. Dispersion is added separately below.
+const MAX_LENS_VERTICAL_FACTOR = 1.094;
+const RENDER_GUTTER_SAFETY = 4;
 const wrap = (value, size) => ((((value + size / 2) % size) + size) % size) - size / 2;
 const clamp01 = (value) => Math.min(Math.max(value, 0), 1);
 const easeOut = (value) => 1 - Math.pow(1 - clamp01(value), 3);
@@ -18,6 +22,31 @@ const easeOutQuint = (value) => 1 - Math.pow(1 - clamp01(value), 5);
 const easeInOut = (value) => {
   const t = clamp01(value);
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+};
+
+export const calculateVerticalRenderGutter = ({
+  width,
+  viewportHeight,
+  cardHeight,
+  lensWidth,
+  lensHeight,
+  bend,
+  dispersion,
+}) => {
+  const cardHalf = Math.max(64, cardHeight * viewportHeight) / 2;
+  const lensHalfWidth = lensWidth * width / 2;
+  const lensHalfHeight = lensHeight * width / 2;
+  const flow = Math.abs(bend * (lensHalfWidth + lensHalfHeight) * 0.45);
+  const dispersionEnvelope = Math.abs(dispersion) * 0.06;
+  const deformedHalfHeight = cardHalf + flow * (MAX_LENS_VERTICAL_FACTOR + dispersionEnvelope);
+
+  return Math.max(0, Math.ceil(deformedHalfHeight - viewportHeight / 2 + RENDER_GUTTER_SAFETY));
+};
+
+export const calculateIntroBottomGutter = ({ viewportHeight, cardHeight }) => {
+  const cardHalfAtIntroStart = Math.max(64, cardHeight * viewportHeight) * 0.55 / 2;
+  const introTravel = viewportHeight * 0.56;
+  return Math.max(0, Math.ceil(introTravel + cardHalfAtIntroStart - viewportHeight / 2 + RENDER_GUTTER_SAFETY));
 };
 
 const CARD_VERTEX = `#version 300 es
@@ -127,7 +156,11 @@ const FlexCarousel = forwardRef(({
     const lensMesh = new Mesh(gl, { geometry: new Triangle(gl), program: new Program(gl, { vertex: LENS_VERTEX, fragment: LENS_FRAGMENT, uniforms: lensUniforms, depthTest: false, depthWrite: false }) });
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const anisotropy = renderer.getExtension('EXT_texture_filter_anisotropic') ? 8 : 0;
-    let slots = [], width = 1, height = 1, pos = 0, goal = 0, velocity = 0, raf = 0, last = performance.now();
+    let slots = [], width = 1, height = 1, viewportHeight = 1, rowCenter = 0.5;
+    const initialStyle = getComputedStyle(container);
+    let topGutter = Number.parseFloat(initialStyle.getPropertyValue('--flex-carousel-render-gutter-top')) || 0;
+    let bottomGutter = Number.parseFloat(initialStyle.getPropertyValue('--flex-carousel-render-gutter-bottom')) || 0;
+    let pos = 0, goal = 0, velocity = 0, raf = 0, last = performance.now();
     let visible = true, alive = true, dirty = true, activeIndex = -1, layout = null, resnap = false, instances = [], hover = '';
     let pendingSelection = -1, detailOpen = false;
     let introT = 0, introRunning = true, introDone = false, introReadyAt = performance.now();
@@ -161,7 +194,7 @@ const FlexCarousel = forwardRef(({
       introT = 0; introRunning = true; introDone = false; introReadyAt = performance.now(); setRevealed(false); dirty = true; start();
     };
     const metrics = (settings) => {
-      const cardH = Math.max(64, settings.cardHeight * height);
+      const cardH = Math.max(64, settings.cardHeight * viewportHeight);
       const widths = slots.map((slot) => (FIT_ASPECT[settings.fit] || slot.aspect) * cardH);
       const centers = []; let cursor = 0;
       widths.forEach((cardWidth) => { centers.push(cursor + cardWidth / 2); cursor += cardWidth + settings.gap; });
@@ -176,7 +209,33 @@ const FlexCarousel = forwardRef(({
     };
     const openFocus = (index) => { focus.index = index; focus.target = 1; setFocusOpen(true); dirty = true; start(); };
     const resize = () => {
-      width = Math.max(1, container.clientWidth); height = Math.max(1, container.clientHeight);
+      width = Math.max(1, container.clientWidth);
+      viewportHeight = Math.max(1, container.clientHeight - topGutter - bottomGutter);
+      const liquidGutter = calculateVerticalRenderGutter({
+        width,
+        viewportHeight,
+        cardHeight: settingsRef.current.cardHeight,
+        lensWidth: settingsRef.current.lensWidth,
+        lensHeight: settingsRef.current.lensHeight,
+        bend: settingsRef.current.bend,
+        dispersion: settingsRef.current.dispersion,
+      });
+      const introBottomGutter = calculateIntroBottomGutter({
+        viewportHeight,
+        cardHeight: settingsRef.current.cardHeight,
+      });
+      const nextTopGutter = liquidGutter;
+      const nextBottomGutter = Math.max(liquidGutter, introBottomGutter);
+      if (nextTopGutter !== topGutter || nextBottomGutter !== bottomGutter) {
+        topGutter = nextTopGutter;
+        bottomGutter = nextBottomGutter;
+        container.style.setProperty('--flex-carousel-render-gutter-top', `${topGutter}px`);
+        container.style.setProperty('--flex-carousel-render-gutter-bottom', `${bottomGutter}px`);
+      }
+      height = viewportHeight + topGutter + bottomGutter;
+      rowCenter = topGutter + viewportHeight / 2;
+      container.style.setProperty('--flex-carousel-card-half', `${Math.max(64, settingsRef.current.cardHeight * viewportHeight) / 2}px`);
+      container.style.setProperty('--flex-carousel-row-center', `${rowCenter}px`);
       const cap = width < 768 ? 1.35 : 1.75;
       renderer.dpr = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(PIXEL_BUDGET / (width * height)));
       renderer.setSize(width, height); target.setSize(Math.max(2, Math.round(width * renderer.dpr)), Math.max(2, Math.round(height * renderer.dpr)));
@@ -208,14 +267,14 @@ const FlexCarousel = forwardRef(({
       if (Math.abs(focus.target - focus.t) < 0.0005 && Math.abs(focus.v) < 0.001) { focus.t = focus.target; focus.v = 0; } else animating = true;
       const focusEase = easeInOut(clamp01(focus.t));
       const cardW = focus.index >= 0 ? m.widths[focus.index] : m.cardH * 16 / 9;
-      const focusScale = Math.max(1, Math.min(1.28, height * 0.82 / m.cardH, width * 0.88 / cardW));
+      const focusScale = Math.max(1, Math.min(1.28, viewportHeight * 0.82 / m.cardH, width * 0.88 / cardW));
       container.style.setProperty('--flex-carousel-lift', (1 + (focusScale - 1) * focusEase).toFixed(4));
       slots.forEach((slot) => { if (slot.loaded && slot.ready < 1) { slot.ready = Math.min(1, slot.ready + dt / 0.35); animating = true; } });
       if (dirty || animating || pointer.dragging) {
         dirty = false; instances = [];
         const sceneAlpha = introDone ? 1 : easeOut(introT * 2.2); const strength = introDone ? 1 : easeInOut((introT - 0.28) / 0.72);
         const travel = Math.min(Math.abs(velocity) / 2600, 1), shrink = 1 - clamp01(settings.squeeze) * travel;
-        const draws = [], homeX = width / 2, homeY = height / 2;
+        const draws = [], homeX = width / 2, homeY = rowCenter;
         slots.forEach((slot, index) => {
           const cardWidth = m.widths[index], baseRel = wrap(m.centers[index] - pos, m.loop);
           for (let copy = -3; copy <= 3; copy += 1) {
@@ -223,7 +282,7 @@ const FlexCarousel = forwardRef(({
             const delay = Math.min(Math.abs(rel) / (width * 0.6), 1) * 0.26;
             const localIntro = introDone ? 1 : clamp01((introT - delay) / 0.66);
             let x = homeX + rel, alpha = sceneAlpha * clamp01(localIntro * 4), scale = shrink * (0.55 + 0.45 * easeOutQuint(localIntro));
-            let y = homeY + (1 - easeOutQuint(localIntro)) * height * 0.56;
+            let y = homeY + (1 - easeOutQuint(localIntro)) * viewportHeight * 0.56;
             if (focus.t > 0) {
               if (index === focus.index && Math.abs(rel) < cardWidth) scale *= 1 + (focusScale - 1) * focusEase;
               else { const part = easeInOut(clamp01(focus.t * 1.25 - Math.min(Math.abs(rel) / width, 1) * 0.25)); x += Math.sign(rel) * part * width * 0.7; alpha *= 1 - part; }
@@ -238,7 +297,7 @@ const FlexCarousel = forwardRef(({
         if (first) { renderer.bindFramebuffer(target); gl.viewport(0, 0, target.width, target.height); gl.clear(gl.COLOR_BUFFER_BIT); }
         renderer.bindFramebuffer(); target.texture.bind(); gl.generateMipmap(gl.TEXTURE_2D);
         const halfW = settings.lensWidth * width / 2, halfH = settings.lensHeight * width / 2, inner = Math.max(4, settings.reach * (halfW + halfH) * 0.5);
-        Object.assign(lensUniforms.uResolution, { value: [width, height] }); lensUniforms.uDpr.value = renderer.dpr; lensUniforms.uCenter.value = [width / 2, height / 2]; lensUniforms.uHalf.value = [Math.max(halfW, 1), Math.max(halfH, 1)]; lensUniforms.uAngle.value = settings.tilt * Math.PI / 180; lensUniforms.uExponent.value = 2 + Math.pow(1 - clamp01(settings.roundness), 1.5) * 10; lensUniforms.uInner.value = inner; lensUniforms.uOuter.value = inner * 1.6; lensUniforms.uFlow.value = settings.bend * (halfW + halfH) * 0.45; lensUniforms.uCurl.value = settings.curl === 'rise' ? 1 : settings.curl === 'fall' ? -1 : 0; lensUniforms.uDispersion.value = settings.dispersion * 0.12; lensUniforms.uStrength.value = strength * (1 - focusEase); lensUniforms.uSceneAlpha.value = sceneAlpha; renderer.render({ scene: lensMesh });
+        Object.assign(lensUniforms.uResolution, { value: [width, height] }); lensUniforms.uDpr.value = renderer.dpr; lensUniforms.uCenter.value = [width / 2, rowCenter]; lensUniforms.uHalf.value = [Math.max(halfW, 1), Math.max(halfH, 1)]; lensUniforms.uAngle.value = settings.tilt * Math.PI / 180; lensUniforms.uExponent.value = 2 + Math.pow(1 - clamp01(settings.roundness), 1.5) * 10; lensUniforms.uInner.value = inner; lensUniforms.uOuter.value = inner * 1.6; lensUniforms.uFlow.value = settings.bend * (halfW + halfH) * 0.45; lensUniforms.uCurl.value = settings.curl === 'rise' ? 1 : settings.curl === 'fall' ? -1 : 0; lensUniforms.uDispersion.value = settings.dispersion * 0.12; lensUniforms.uStrength.value = strength * (1 - focusEase); lensUniforms.uSceneAlpha.value = sceneAlpha; renderer.render({ scene: lensMesh });
       }
       if (pendingSelection >= 0 && focus.t >= 0.96) {
         const focusedCard = instances
@@ -270,12 +329,21 @@ const FlexCarousel = forwardRef(({
     const wheel = (event) => { if (settingsRef.current.suspended || event.ctrlKey) return; let dx = event.deltaX, dy = event.deltaY; if (event.shiftKey && Math.abs(dx) < Math.abs(dy)) { dx = dy; dy = 0; } const horizontal = Math.abs(dx) > Math.abs(dy); if (!horizontal && !settingsRef.current.captureWheel) return; event.preventDefault(); closeFocus(); goal += Math.max(-120, Math.min(120, horizontal ? dx : dy)) * 1.25; start(); };
     const keyDown = (event) => { if (settingsRef.current.suspended) return; const m = metrics(settingsRef.current); if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); closeFocus(); step(m, 1); } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); closeFocus(); step(m, -1); } else if (event.key === 'Home') { event.preventDefault(); closeFocus(); goal += wrap(m.centers[0] - goal, m.loop); start(); } else if (event.key === 'End') { event.preventDefault(); closeFocus(); goal += wrap(m.centers[m.centers.length - 1] - goal, m.loop); start(); } else if (event.key === 'Escape') { if (closeFocus()) event.preventDefault(); } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (closeFocus() || activeIndex < 0) return; if (settingsRef.current.focusOnClick) { pendingSelection = activeIndex; openFocus(activeIndex); } else callbacksRef.current.onSelect?.(activeIndex, itemsRef.current[activeIndex]); } };
     const contextLost = (event) => { event.preventDefault(); alive = false; cancelAnimationFrame(raf); setFallback(true); setRevealed(true); };
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (!visible) cancelAnimationFrame(raf); else start(); }, { rootMargin: '180px 0px' });
-    const resizeObserver = new ResizeObserver(resize);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (!visible) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else start();
+    }, { rootMargin: '180px 0px' });
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      if (Math.abs(entry.contentRect.width - width) < 0.5) return;
+      resize();
+    });
     container.addEventListener('pointerdown', pointerDown); container.addEventListener('pointermove', pointerMove); container.addEventListener('pointerup', pointerUp); container.addEventListener('pointerleave', pointerLeave); container.addEventListener('pointercancel', pointerCancel); container.addEventListener('wheel', wheel, { passive: false }); container.addEventListener('keydown', keyDown); canvas.addEventListener('webglcontextlost', contextLost); observer.observe(container); resizeObserver.observe(container);
     engineRef.current = { wake: () => { dirty = true; start(); }, setItems, closeFocus, setDetailOpen };
     resize(); setItems(itemsRef.current);
-    return () => { alive = false; visible = false; engineRef.current = null; cancelAnimationFrame(raf); observer.disconnect(); resizeObserver.disconnect(); container.removeEventListener('pointerdown', pointerDown); container.removeEventListener('pointermove', pointerMove); container.removeEventListener('pointerup', pointerUp); container.removeEventListener('pointerleave', pointerLeave); container.removeEventListener('pointercancel', pointerCancel); container.removeEventListener('wheel', wheel); container.removeEventListener('keydown', keyDown); canvas.removeEventListener('webglcontextlost', contextLost); slots.forEach(disposeSlot); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); };
+    return () => { alive = false; visible = false; engineRef.current = null; cancelAnimationFrame(raf); observer.disconnect(); resizeObserver.disconnect(); container.removeEventListener('pointerdown', pointerDown); container.removeEventListener('pointermove', pointerMove); container.removeEventListener('pointerup', pointerUp); container.removeEventListener('pointerleave', pointerLeave); container.removeEventListener('pointercancel', pointerCancel); container.removeEventListener('wheel', wheel); container.removeEventListener('keydown', keyDown); canvas.removeEventListener('webglcontextlost', contextLost); slots.forEach(disposeSlot); gl.getExtension('WEBGL_lose_context')?.loseContext(); container.style.removeProperty('--flex-carousel-render-gutter-top'); container.style.removeProperty('--flex-carousel-render-gutter-bottom'); container.style.removeProperty('--flex-carousel-card-half'); container.style.removeProperty('--flex-carousel-row-center'); canvas.remove(); };
   }, []);
 
   const current = items[active] || items[0];

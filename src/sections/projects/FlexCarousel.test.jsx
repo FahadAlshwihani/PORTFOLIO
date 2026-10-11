@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import FlexCarousel from './FlexCarousel';
+import FlexCarousel, { calculateIntroBottomGutter, calculateVerticalRenderGutter } from './FlexCarousel';
 
 jest.mock('ogl', () => ({
   Renderer: function MockRenderer() {
@@ -20,6 +20,20 @@ const items = [
 ];
 
 describe('FlexCarousel non-WebGL fallback', () => {
+  test('adds only the vertical render gutter required by the liquid deformation envelope', () => {
+    const settings = {
+      cardHeight: 0.5,
+      lensWidth: 0.74,
+      lensHeight: 1.18,
+      bend: 0.34,
+      dispersion: 0.45,
+    };
+
+    expect(calculateVerticalRenderGutter({ ...settings, width: 390, viewportHeight: 437 })).toBe(0);
+    expect(calculateVerticalRenderGutter({ ...settings, width: 1425, viewportHeight: 648 })).toBe(77);
+    expect(calculateIntroBottomGutter({ cardHeight: 0.5, viewportHeight: 437 })).toBe(91);
+  });
+
   test('keeps every project reachable and selectable when WebGL2 is unavailable', async () => {
     const onSelect = jest.fn();
     render(
