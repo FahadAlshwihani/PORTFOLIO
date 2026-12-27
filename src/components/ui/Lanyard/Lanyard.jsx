@@ -1,1103 +1,1419 @@
-/* eslint-disable react/no-unknown-property */
-'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { useGLTF, useTexture, Environment, Lightformer } from '@react-three/drei';
-import { BallCollider, CuboidCollider, Physics, RigidBody, interactionGroups, useRopeJoint, useSphericalJoint } from '@react-three/rapier';
+/*! Lanyard adapted from React Bits (David Haz). See ReactBits-LICENSE.md. */
 
-// replace with your own imports, see the usage snippet for details
-import * as THREE from 'three';
-import cardGLB from '../../../assets/models/lanyard/card.glb';
+import { useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { usePerformanceTier } from '../../../hooks/usePerformanceTier';
 import useInViewport from '../../../hooks/useInViewport';
-import useHasScrolled from '../../../hooks/useHasScrolled';
-import ResumeRender from '../ResumeRender';
+import { registerSharedFrame } from '../../../hooks/useSharedRAF';
+import { paintPersonalBack } from './paintPersonalBack';
+import * as THREE from 'three';
+
 import './Lanyard.css';
 
-// Strap smoothing is visual-only and must never extrapolate after a
-// throttled Safari frame. Normal 60/120 Hz frames pass through unchanged.
-const MAX_ROPE_VISUAL_DELTA = 1 / 60;
-const isFiniteVector = (value) => value
-    && Number.isFinite(value.x)
-    && Number.isFinite(value.y)
-    && Number.isFinite(value.z)
-    && (value.w === undefined || Number.isFinite(value.w));
+const CARD_SIZES = {
+  portrait: [1.6, 2.25],
+  landscape: [2.25, 1.6]
+};
+const ANCHORS = { left: 0.27, center: 0.5, right: 0.73 };
+const THICKNESS = 0.018;
+const BEVEL = 0.007;
+const JOINTS = 4;
+const NODE_WEIGHT = 1 / 0.05;
+const MAX_STEP = 1 / 960;
+const ITERATIONS = 2;
+const SAMPLES = 72;
+const FOV = 24;
+const STRAP_WIDTH = 0.36;
+const RING_RADIUS = 0.095;
+const RING_TUBE = 0.0135;
+const EYELET_RADIUS = 0.036;
+const CLAMP_BODY = 0.15;
+const FACE_WIDTH = 1024;
 
-// The card model's front face is UV-mapped to the LEFT half of the texture
-// atlas and the back face to the RIGHT half (measured from card.glb). Each
-// custom image is composited into its own half so the two faces render
-// independently, aspect-preserving (no stretching).
-const FRONT_UV_RECT = { x: 0, y: 0, w: 0.5, h: 0.755 };
-const BACK_UV_RECT = { x: 0.5, y: 0, w: 0.5, h: 0.757 };
+const FINISHES = {
+  glossy: { roughness: 0.42, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, foil: 0, anisotropy: 0 },
+  matte: { roughness: 0.85, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.6, foil: 0, anisotropy: 0 },
+  holographic: { roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, foil: 1, anisotropy: 0 },
+  metallic: { roughness: 0.36, metalness: 0.75, clearcoat: 0.5, clearcoatRoughness: 0.18, foil: 0, anisotropy: 0.7 }
+};
 
-/* ── Woven-strap rendering ─────────────────────────────────────────────
-   The rope is no longer a MeshLine ribbon (a camera-facing flat spline —
-   exactly what read as "a curved line"). Each of the lanyard's two strands
-   is real extruded geometry: a flat, rounded-edge elliptical cross-section
-   swept along the physics curve using parallel-transport frames (Frenet
-   frames flip at inflection points; parallel transport doesn't), so the
-   strap has genuine width, thickness and volume, and lights correctly from
-   every viewing angle. The mesh topology (index buffer, attribute sizes)
-   is built exactly once; every frame only rewrites positions/normals in
-   place — no per-frame allocation, no geometry rebuilds. */
+const BAND_COLUMNS = [0, 0.07, 0.93, 1];
+const BAND_BEND = [-0.95, -0.28, 0.28, 0.95];
+const FLIP_SPIN = 9;
 
-// Cross-section half-extents, in world units, scaled by the lanyardWidth
-// prop. Width ≫ thickness is what makes it read as woven strap rather
-// than shoelace: sized against this scene's ~7.8-unit visible height so
-// the full ~0.11-unit width lands in real-lanyard proportion to the card.
-const STRAP_HALF_WIDTH = 0.055;
-const STRAP_HALF_THICK = 0.016;
-const STRAP_RINGS_DESKTOP = 36;
-const STRAP_RINGS_MOBILE = 22;
-const STRAP_RADIAL_DESKTOP = 10;
-const STRAP_RADIAL_MOBILE = 8;
+const FOIL_VERTEX_HEAD = `
+varying vec2 vFoilUv;
+varying vec3 vFoilX;
+varying vec3 vFoilY;
+`;
 
-// angularDamping lowered from 4 — a spin now bleeds off more slowly, so
-// momentum from a drag-release or the idle torque below can actually
-// carry the card through a full rotation instead of dying out after a
-// quarter-turn. linearDamping (the swing/sway feel) is untouched.
-// Static — hoisted out of Band so it isn't re-allocated per render.
-const SEGMENT_PROPS = { type: 'dynamic', canSleep: true, colliders: false, angularDamping: 3, linearDamping: 4 };
-// Strand bodies exist purely to give the strap mass and constraint
-// points — nothing in this scene should ever collide with them (the
-// chains are held together by joints alone), so they're placed in a
-// collision group that matches nothing.
-const STRAND_COLLIDER_PROPS = { args: [0.09], collisionGroups: interactionGroups(2, []) };
+const FOIL_VERTEX_BODY = `
+vFoilUv = uv;
+vFoilX = normalize((modelViewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+vFoilY = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+`;
 
-const Z_AXIS = new THREE.Vector3(0, 0, 1);
-// Scratch vectors reused across every strand and frame (single-threaded).
-const _sTan = new THREE.Vector3();
-const _sNor = new THREE.Vector3();
-const _sBin = new THREE.Vector3();
+const FOIL_FRAGMENT_HEAD = `
+uniform float foilStrength;
+uniform float foilAspect;
+uniform vec3 foilKey;
+uniform vec3 foilFill;
+uniform vec3 foilTop;
+varying vec2 vFoilUv;
+varying vec3 vFoilX;
+varying vec3 vFoilY;
 
-function createStrapGeometry(rings, radial) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rings * radial * 3), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(rings * radial * 3), 3));
-    const index = [];
-    for (let i = 0; i < rings - 1; i += 1) {
-        for (let k = 0; k < radial; k += 1) {
-            const a = i * radial + k;
-            const b = i * radial + ((k + 1) % radial);
-            const c = (i + 1) * radial + k;
-            const d = (i + 1) * radial + ((k + 1) % radial);
-            index.push(a, c, b, b, c, d);
-        }
+float foilHash(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float foilBump(float t, float center, float width) {
+  float x = (t - center) / width;
+  return max(0.0, 1.0 - x * x);
+}
+
+vec3 foilSpectrum(float t) {
+  return vec3(
+    foilBump(t, 0.82, 0.32) + 0.4 * foilBump(t, 0.02, 0.12),
+    foilBump(t, 0.5, 0.26),
+    foilBump(t, 0.18, 0.24)
+  );
+}
+
+vec3 foilGrating(float u, float spacing) {
+  vec3 color = vec3(0.0);
+  for (int m = 1; m <= 2; m++) {
+    float order = float(m);
+    float t = (spacing * abs(u) / order - 0.38) / 0.32;
+    color += foilSpectrum(t) / order;
+  }
+  return color;
+}
+
+vec3 foilShard(vec2 p) {
+  vec2 base = floor(p);
+  float best = 9.0;
+  float edge = 9.0;
+  vec2 id = base;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 cell = base + vec2(float(i), float(j));
+      vec2 site = cell + vec2(foilHash(cell), foilHash(cell + 7.31)) * 0.9 + 0.05;
+      float d = length(site - p);
+      if (d < best) {
+        edge = best;
+        best = d;
+        id = cell;
+      } else if (d < edge) {
+        edge = d;
+      }
     }
-    geo.setIndex(index);
-    // Reused every frame to sample the spline without allocating.
-    geo.userData.ringPoints = Array.from({ length: rings }, () => new THREE.Vector3());
-    return geo;
+  }
+  return vec3(foilHash(id + 3.17), foilHash(id + 11.73), edge - best);
 }
+`;
 
-// Sweeps the strap cross-section along `curve` (param 0 = anchor end,
-// 1 = card end) and writes positions + analytically-correct ellipse
-// normals straight into the geometry's buffers. `twist` is the torsion
-// angle at the card end, in radians; it falls off quadratically toward
-// the anchor, so a badge rotation visibly winds the strap near the clasp
-// and dissipates on the way up — how torsion actually propagates through
-// fabric held at the far end.
-function updateStrapGeometry(geo, curve, radial, halfWidth, halfThick, twist) {
-    const pts = geo.userData.ringPoints;
-    const rings = pts.length;
-    for (let i = 0; i < rings; i += 1) curve.getPoint(i / (rings - 1), pts[i]);
+const FOIL_FRAGMENT_BODY = `
+if (foilStrength > 0.0) {
+  vec3 foilView = normalize(vViewPosition);
+  vec3 foilNormal = normalize(normal);
+  vec2 foilP = vec2(vFoilUv.x, vFoilUv.y * foilAspect);
+  vec3 shard = foilShard(foilP * 26.0);
+  vec2 ray = foilP - vec2(-1.6, 2.6 * foilAspect);
+  float angle = atan(ray.y, ray.x) + (shard.x - 0.5) * 0.16;
+  vec3 grating = normalize(vFoilX * cos(angle) + vFoilY * sin(angle));
+  float spacing = 1.7 * (0.95 + shard.y * 0.1);
+  vec3 rainbow = foilGrating(dot(foilKey + foilView, grating), spacing);
+  rainbow += 0.6 * foilGrating(dot(foilTop + foilView, grating), spacing);
+  rainbow *= 0.8 + 0.2 * smoothstep(0.0, 0.04, shard.z);
+  rainbow = max(rainbow - 0.35 * min(rainbow.r, min(rainbow.g, rainbow.b)), 0.0);
+  vec2 grid = foilP * 64.0;
+  vec2 cell = floor(grid);
+  vec2 jitter = vec2(foilHash(cell + 1.7), foilHash(cell + 9.2));
+  float flake = smoothstep(0.32, 0.06, length(fract(grid) - jitter * 0.6 - 0.2)) * step(0.45, foilHash(cell + 4.4));
+  vec3 facet = normalize(foilNormal + (vFoilX * (jitter.x - 0.5) + vFoilY * (jitter.y - 0.5)) * 0.8);
+  float glint = pow(max(dot(reflect(-foilKey, facet), foilView), 0.0), 28.0);
+  glint += 0.7 * pow(max(dot(reflect(-foilTop, facet), foilView), 0.0), 28.0);
+  float fine = 1.0 - smoothstep(0.35, 0.9, max(fwidth(grid.x), fwidth(grid.y)));
+  vec3 sparkle = flake * glint * fine * (vec3(0.7) + foilGrating(dot(foilKey + foilView, grating) + jitter.x * 0.4, spacing));
+  float ink = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float foil = foilStrength * (0.08 + 0.92 * smoothstep(0.04, 0.7, ink));
+  float facing = clamp(dot(foilNormal, foilView), 0.0, 1.0);
+  float tint = clamp(dot(rainbow, vec3(0.4)), 0.0, 1.0);
+  outgoingLight = outgoingLight * (1.0 - foil * (0.3 + 0.32 * tint)) + (rainbow * 0.62 * (0.4 + 0.6 * facing) + sparkle * 1.6) * foil;
+}
+`;
 
-    const pos = geo.attributes.position.array;
-    const nor = geo.attributes.normal.array;
+const METALS = {
+  silver: { color: '#d9dce2', roughness: 0.16 },
+  gold: { color: '#e4b965', roughness: 0.2 },
+  graphite: { color: '#4d4f55', roughness: 0.28 }
+};
 
-    for (let i = 0; i < rings; i += 1) {
-        _sTan.subVectors(pts[Math.min(rings - 1, i + 1)], pts[Math.max(0, i - 1)]);
-        if (_sTan.lengthSq() < 1e-10) _sTan.set(0, 1, 0);
-        else _sTan.normalize();
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const mix = (a, b, t) => a + (b - a) * t;
 
-        if (i === 0) {
-            // Seed frame: flat side facing the camera, as closely as the
-            // first tangent allows.
-            _sNor.crossVectors(_sTan, Z_AXIS);
-            if (_sNor.lengthSq() < 1e-6) _sNor.set(1, 0, 0);
-            else _sNor.normalize();
-        } else {
-            // Parallel transport: strip the new tangent's component out of
-            // the previous ring's normal — minimal rotation, no flipping.
-            _sNor.addScaledVector(_sTan, -_sNor.dot(_sTan));
-            if (_sNor.lengthSq() < 1e-6) _sNor.crossVectors(_sTan, Z_AXIS).normalize();
-            else _sNor.normalize();
-        }
-        _sBin.crossVectors(_sTan, _sNor);
-
-        const s = i / (rings - 1);
-        const theta = twist * s * s;
-        const p = pts[i];
-
-        for (let k = 0; k < radial; k += 1) {
-            const phi = (k / radial) * Math.PI * 2 + theta;
-            const cosPhi = Math.cos(phi);
-            const sinPhi = Math.sin(phi);
-            const o = (i * radial + k) * 3;
-
-            pos[o] = p.x + _sNor.x * cosPhi * halfWidth + _sBin.x * sinPhi * halfThick;
-            pos[o + 1] = p.y + _sNor.y * cosPhi * halfWidth + _sBin.y * sinPhi * halfThick;
-            pos[o + 2] = p.z + _sNor.z * cosPhi * halfWidth + _sBin.z * sinPhi * halfThick;
-
-            // Outward normal of an ellipse is (cos/a, sin/b), not the
-            // radial direction — using the radial direction would shade
-            // the flat faces as if the strap were a round cord.
-            let nx = cosPhi / halfWidth;
-            let ny = sinPhi / halfThick;
-            const invLen = 1 / Math.hypot(nx, ny);
-            nx *= invLen;
-            ny *= invLen;
-            nor[o] = _sNor.x * nx + _sBin.x * ny;
-            nor[o + 1] = _sNor.y * nx + _sBin.y * ny;
-            nor[o + 2] = _sNor.z * nx + _sBin.z * ny;
-        }
+const parseColor = (value, fallback) => {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return fallback;
+    ctx.fillStyle = '#000000';
+    ctx.fillStyle = value;
+    const resolved = ctx.fillStyle;
+    if (resolved.startsWith('#')) {
+      const n = parseInt(resolved.slice(1), 16);
+      return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
+    const parts = resolved.match(/[\d.]+/g);
+    if (!parts || parts.length < 3) return fallback;
+    return [Number(parts[0]) / 255, Number(parts[1]) / 255, Number(parts[2]) / 255];
+  } catch {
+    return fallback;
+  }
+};
 
-    geo.attributes.position.needsUpdate = true;
-    geo.attributes.normal.needsUpdate = true;
-}
+const luminance = rgb => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+const toCss = (rgb, alpha = 1) =>
+  `rgba(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)}, ${alpha})`;
 
-// Laptop-range card scale/offset (see HeroSection.css's matching "Laptop
-// 1201px–1920px" bracket for the terminal-side half of this fix): this
-// used to be two flat steps in updateScene below (3.45 up to 1600px, then
-// a jump to 3.75) while the terminal's own font-size clamp kept growing
-// continuously with `vw` across that same span — so the terminal grew
-// relative to the card the wider a "laptop" screen got, even though
-// neither piece individually "changed". Replaced with a continuous ramp
-// across the whole 1200–1920 range instead, mirroring the terminal's
-// clamp() fix. Below 1200px and above 1920px (true ultra-wide desktop)
-// are untouched, still their own fixed/stepped values.
-const LAPTOP_MIN_W = 1200;
-const LAPTOP_MAX_W = 1920;
-const LAPTOP_SCALE_MIN = 3.45;
-const LAPTOP_SCALE_MAX = 3.9;
-const LAPTOP_CARD_Y_MIN = -1.0;
-const LAPTOP_CARD_Y_MAX = -0.95;
+const seeded = start => {
+  let state = start >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
 
-function laptopProgress(w) {
-    const clamped = Math.min(Math.max(w, LAPTOP_MIN_W), LAPTOP_MAX_W);
-    return (clamped - LAPTOP_MIN_W) / (LAPTOP_MAX_W - LAPTOP_MIN_W);
-}
+const traceRoundedRect = (path, x, y, width, height, radius) => {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  const k = r * 0.4477;
+  path.moveTo(x + r, y);
+  path.lineTo(x + width - r, y);
+  path.bezierCurveTo(x + width - k, y, x + width, y + k, x + width, y + r);
+  path.lineTo(x + width, y + height - r);
+  path.bezierCurveTo(x + width, y + height - k, x + width - k, y + height, x + width - r, y + height);
+  path.lineTo(x + r, y + height);
+  path.bezierCurveTo(x + k, y + height, x, y + height - k, x, y + height - r);
+  path.lineTo(x, y + r);
+  path.bezierCurveTo(x, y + k, x + k, y, x + r, y);
+};
 
-export default function Lanyard({
-    position = [0, 0, 30],
-    gravity = [0, -40, 0],
-    fov = 20,
-    transparent = true,
-    frontImage = null,
-    backImage = null,
-    imageFit = 'cover',
-    lanyardWidth = 1,
-    rtl = false
-}) {
-    const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
-    const wrapperRef = useRef(null);
-    const { tier, dpr: tierDpr, physicsHz, reducedMotion } = usePerformanceTier();
-    // On the lowest tiers, drop the card's clearcoat pass and use the
-    // cheaper mobile-density strap geometry even on desktop — real
-    // GPU/per-frame-CPU savings on weak hardware, and the difference is
-    // marginal on a small, constantly-moving prop.
-    const lowDetail = tier === 'low' || tier === 'very-low';
-    // Generous lead so physics/rendering are already warmed back up before
-    // the card actually scrolls into view — no frozen-frame pop-in.
-    const inView = useInViewport(wrapperRef, { rootMargin: '300px 0px' });
-    // While the page is still at the very top the hero is unambiguously
-    // on screen — don't let a not-yet-fired observer callback gate the
-    // card off and flash it away on first load.
-    const hasScrolled = useHasScrolled();
-    const active = (inView || !hasScrolled) && !reducedMotion;
-    // active         -> "always" (full-rate physics + rendering)
-    // idle, normal   -> "demand" (no RAF; invalidate() can wake one frame)
-    // reduced motion -> "never"  (unchanged pre-existing behaviour)
-    const frameloop = active ? 'always' : reducedMotion ? 'never' : 'demand';
+const loadImage = (cache, url) => {
+  if (!url) return Promise.resolve(null);
+  const cached = cache.get(url);
+  if (cached) return cached;
+  const promise = new Promise(resolve => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
+  cache.set(url, promise);
+  return promise;
+};
 
-    const [sceneConfig, setSceneConfig] = useState({
-        anchorX: 3.5,
-        anchorY: 3.9,
-        cardScale: 2.25,
-        cardY: -1.15,
-        ropeScale: 1,
+const cardLayout = (orientation, cornerRadius) => {
+  const [width, height] = CARD_SIZES[orientation] || CARD_SIZES.portrait;
+  const radius = mix(0.03, Math.min(width, height) * 0.2, clamp(cornerRadius, 0, 1));
+  const slot = { width: 0.34, height: 0.07, y: height / 2 - 0.13 };
+  const ringY = height / 2 - 0.055;
+  return { width, height, radius, slot, ringY, hangY: ringY + RING_RADIUS };
+};
+
+const buildCardGeometry = layout => {
+  const { width, height, radius, slot } = layout;
+  const outline = new THREE.Shape();
+  traceRoundedRect(
+    outline,
+    -width / 2 + BEVEL,
+    -height / 2 + BEVEL,
+    width - BEVEL * 2,
+    height - BEVEL * 2,
+    Math.max(radius - BEVEL, 0.005)
+  );
+  const hole = new THREE.Path();
+  traceRoundedRect(
+    hole,
+    -slot.width / 2 - BEVEL,
+    slot.y - slot.height / 2 - BEVEL,
+    slot.width + BEVEL * 2,
+    slot.height + BEVEL * 2,
+    slot.height / 2 + BEVEL
+  );
+  outline.holes.push(hole);
+  const body = new THREE.ExtrudeGeometry(outline, {
+    depth: THICKNESS,
+    bevelEnabled: true,
+    bevelThickness: BEVEL,
+    bevelSize: BEVEL,
+    bevelSegments: 5,
+    curveSegments: 24
+  });
+  body.translate(0, 0, -THICKNESS / 2);
+  const face = new THREE.ShapeGeometry(outline, 24);
+  const position = face.getAttribute('position');
+  const uv = face.getAttribute('uv');
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, (position.getX(i) + width / 2) / width, (position.getY(i) + height / 2) / height);
+  }
+  uv.needsUpdate = true;
+  return { body, face };
+};
+
+const buildClampGeometry = width => {
+  const shape = new THREE.Shape();
+  const w = width * 1.16;
+  traceRoundedRect(shape, -w / 2 + 0.014, -CLAMP_BODY / 2 + 0.014, w - 0.028, CLAMP_BODY - 0.028, 0.024);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.02,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.014,
+    bevelSegments: 6,
+    curveSegments: 10
+  });
+  geometry.translate(0, 0, -0.01);
+  return geometry;
+};
+
+const buildBandGeometry = count => {
+  const columns = BAND_COLUMNS.length;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * columns * 3), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * columns * 3), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * columns * 2), 2));
+  const index = [];
+  for (let i = 0; i < count - 1; i++) {
+    for (let c = 0; c < columns - 1; c++) {
+      const a = i * columns + c;
+      index.push(a, a + columns, a + 1, a + 1, a + columns, a + columns + 1);
+    }
+  }
+  geometry.setIndex(index);
+  return geometry;
+};
+
+const buildEnvironment = renderer => {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0.035, 0.035, 0.04);
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const materials = [];
+  const panel = (intensity, position, scale, rotation = 0) => {
+    const material = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(intensity, intensity, intensity),
+      side: THREE.DoubleSide
     });
-    
-    const dir = rtl ? -1 : 1;
+    materials.push(material);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    mesh.scale.set(scale[0], scale[1], 1);
+    mesh.lookAt(0, 0, 0);
+    mesh.rotateZ(rotation);
+    scene.add(mesh);
+  };
+  panel(2.6, [0, 4.5, 8], [9, 4]);
+  panel(6, [-5.5, 0.5, 7], [0.9, 14]);
+  panel(4, [5, -0.5, 8], [0.6, 14]);
+  panel(3.5, [0, -1, 9], [24, 0.35], Math.PI / 3);
+  panel(2.5, [1, 2.5, 9], [24, 0.2], Math.PI / 3);
+  panel(1.4, [0, 6, -6], [12, 4]);
+  panel(0.5, [0, -7, 1], [16, 6]);
+  panel(0.9, [8, 0, -2], [4, 10]);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(scene, 0.035);
+  pmrem.dispose();
+  geometry.dispose();
+  materials.forEach(material => material.dispose());
+  return target;
+};
 
-    useEffect(() => {
-        let rafId = 0;
+const makeCanvasTexture = (canvas, anisotropy) => {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = anisotropy;
+  return texture;
+};
 
-        const applyResize = () => {
-            rafId = 0;
-            const w = window.innerWidth;
-            const nextIsMobile = w < 768;
-            setIsMobile(prev => (prev === nextIsMobile ? prev : nextIsMobile));
-            updateScene(w);
-        };
-
-        // One rAF-coalesced resize handler for both the responsive scene
-        // config and the isMobile flag — was two independent listeners
-        // each doing a synchronous setState per resize event.
-        const onResize = () => {
-            if (rafId === 0) rafId = requestAnimationFrame(applyResize);
-        };
-
-        const updateScene = (w) => {
-
-            if (w <= 600) {
-
-                setSceneConfig({
-                    anchorX: 0,
-                    anchorY: 5.7,
-                    cardScale: 3.50,
-                    cardY: -2,
-                    ropeScale: 1
-                });
-
-            }
-
-            else if (w <= 900) {
-
-                setSceneConfig({
-                    anchorX: dir * 1,
-                    anchorY: 4.5,
-                    cardScale: 2.45,
-                    cardY: -0.9,
-                    ropeScale: 1
-                });
-
-            }
-
-            else if (w <= 1200) {
-
-                setSceneConfig({
-                    anchorX: dir * 2,
-                    anchorY: 5,
-                    cardScale: 3.3,
-                    cardY: -1.0,
-                    ropeScale: 1
-                });
-
-            }
-
-            else if (w <= 1600) {
-
-                const t = laptopProgress(w);
-
-                setSceneConfig({
-                    anchorX: dir * 3.0,
-                    anchorY: 4.6,
-                    cardScale: LAPTOP_SCALE_MIN + t * (LAPTOP_SCALE_MAX - LAPTOP_SCALE_MIN),
-                    cardY: LAPTOP_CARD_Y_MIN + t * (LAPTOP_CARD_Y_MAX - LAPTOP_CARD_Y_MIN),
-                    ropeScale: 1
-                });
-
-            }
-
-            else if (w <= LAPTOP_MAX_W) {
-
-                const t = laptopProgress(w);
-
-                setSceneConfig({
-                    anchorX: dir * 3.5,
-                    anchorY: 5.15,
-                    cardScale: LAPTOP_SCALE_MIN + t * (LAPTOP_SCALE_MAX - LAPTOP_SCALE_MIN),
-                    cardY: LAPTOP_CARD_Y_MIN + t * (LAPTOP_CARD_Y_MAX - LAPTOP_CARD_Y_MIN),
-                    ropeScale: 1
-                });
-
-            }
-
-            else {
-
-                setSceneConfig({
-                    anchorX: dir * 3.5,
-                    anchorY: 5.15,
-                    cardScale: 3.75,
-                    cardY: -0.95,
-                    ropeScale: 1
-                });
-
-            }
-
-        };
-
-        updateScene(window.innerWidth);
-
-        window.addEventListener("resize", onResize, { passive: true });
-
-        return () => {
-            window.removeEventListener("resize", onResize);
-            if (rafId) cancelAnimationFrame(rafId);
-        };
-        // dir is derived from the rtl prop; this component isn't currently
-        // passed a live-changing rtl value anywhere, so recomputing only on
-        // resize (not on dir change) matches existing behavior exactly.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const effectiveDpr = Math.min(tierDpr, isMobile ? 1.5 : 2);
-    const effectivePhysicsHz = Math.min(physicsHz, isMobile ? 30 : 60);
-
-    return (
-        <div
-            className="lanyard-wrapper"
-            ref={wrapperRef}
-            style={{ touchAction: 'pan-y' }}
-        >
-            <Canvas
-                camera={{ position: position, fov: fov }}
-                dpr={[Math.min(1, effectiveDpr), effectiveDpr]}
-                gl={{ alpha: transparent }}
-                // active -> "always": full-rate physics + rendering while
-                // on screen. idle -> "demand": R3F schedules no RAF, so
-                // Rapier stepping and Band's useFrame stop entirely (real
-                // idle cost, not a cosmetic pause) — but invalidate() still
-                // works, so ResumeRender forces an immediate repaint on
-                // re-entry / resize / tab-refocus. "never" was used before
-                // and left the canvas blank/white on the way back because
-                // nothing could kick a single frame.
-                frameloop={frameloop}
-                style={{
-                    position: 'absolute',
-                    inset: 0,
-                    pointerEvents: 'auto',
-                    touchAction: isMobile ? 'pan-y' : 'auto'
-                }}
-                onCreated={({ gl }) => {
-                    gl.setClearColor(0x000000, transparent ? 0 : 1);
-                    gl.domElement.style.pointerEvents = 'auto';
-                    gl.domElement.style.touchAction = isMobile ? 'pan-y' : 'auto';
-                }}
-            >
-                <ambientLight intensity={Math.PI} />
-                <Physics gravity={gravity} timeStep={1 / effectivePhysicsHz}>
-                    <Band
-                        isMobile={isMobile}
-                        lowDetail={lowDetail}
-                        frontImage={frontImage}
-                        backImage={backImage}
-                        imageFit={imageFit}
-                        lanyardWidth={lanyardWidth}
-                        anchorOffsetX={sceneConfig.anchorX}
-                        anchorY={sceneConfig.anchorY}
-                        cardScale={sceneConfig.cardScale}
-                        cardY={sceneConfig.cardY}
-                        ropeScale={sceneConfig.ropeScale}
-                    />
-                </Physics>
-                <Environment blur={0.75}>
-                    <Lightformer
-                        intensity={2}
-                        color="white"
-                        position={[0, -1, 5]}
-                        rotation={[0, 0, Math.PI / 3]}
-                        scale={[100, 0.1, 1]}
-                    />
-                    <Lightformer
-                        intensity={3}
-                        color="white"
-                        position={[-1, -1, 1]}
-                        rotation={[0, 0, Math.PI / 3]}
-                        scale={[100, 0.1, 1]}
-                    />
-                    <Lightformer
-                        intensity={3}
-                        color="white"
-                        position={[1, 1, 1]}
-                        rotation={[0, 0, Math.PI / 3]}
-                        scale={[100, 0.1, 1]}
-                    />
-                    <Lightformer
-                        intensity={10}
-                        color="white"
-                        position={[-10, 0, 14]}
-                        rotation={[0, Math.PI / 2, Math.PI / 3]}
-                        scale={[100, 10, 1]}
-                    />
-                </Environment>
-                <ResumeRender active={active} />
-            </Canvas>
-        </div>
-    );
-}
-function Band({
-
-    maxSpeed = 50,
-
-    minSpeed = 0,
-
-    isMobile = false,
-
-    lowDetail = false,
-
-    frontImage = null,
-
-    backImage = null,
-
-    imageFit = 'cover',
-
-    lanyardWidth = 1,
-
-    anchorOffsetX = 2.5,
-
-    anchorY = 4,
-
-    cardScale = 2.25,
-
-    cardY = -1.2,
-
-    ropeScale = 1
-
-}) {
-    // Two strands (left/right) form the V: each is its own chain of three
-    // free bodies between a fixed anchor and the shared connector body the
-    // card hangs from — the physical clasp where both strands meet.
-    const fixedL = useRef(),
-        fixedR = useRef(),
-        l1 = useRef(),
-        l2 = useRef(),
-        l3 = useRef(),
-        r1 = useRef(),
-        r2 = useRef(),
-        r3 = useRef(),
-        connector = useRef(),
-        connectorMesh = useRef(),
-        card = useRef(),
-        anchorGroup = useRef();
-
-    // Per-frame scratch vectors — one set for the component's lifetime,
-    // not re-allocated on every React render (Band re-renders on
-    // hover/drag state changes).
-    const scratch = useRef(null);
-    if (scratch.current === null) {
-        scratch.current = {
-            vec: new THREE.Vector3(),
-            ang: new THREE.Vector3(),
-            rot: new THREE.Vector3(),
-            dir: new THREE.Vector3()
-        };
+const buildGrainTexture = () => {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new THREE.CanvasTexture(canvas);
+  const random = seeded(7);
+  const field = Float32Array.from({ length: size * size }, () => random());
+  const height = (x, y) => {
+    let sum = 0;
+    for (let j = -1; j <= 1; j++) {
+      for (let i = -1; i <= 1; i++) sum += field[((y + j + size) % size) * size + ((x + i + size) % size)];
     }
-    const { vec, ang, rot, dir } = scratch.current;
-    // Last touch-action written to the canvas, so useFrame only touches
-    // the DOM when it actually changes instead of every single frame.
-    const lastTouchActionRef = useRef('');
-    const { nodes, materials } = useGLTF(cardGLB);
-    // useTexture must be called unconditionally; use a blank pixel when an image
-    // isn't supplied for a given face, then skip compositing it below.
-    const frontTex = useTexture(frontImage || '/ME.jpeg');
+    return (sum / 9) * 1.6;
+  };
+  const image = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = height((x - 1 + size) % size, y) - height((x + 1) % size, y);
+      const ny = height(x, (y - 1 + size) % size) - height(x, (y + 1) % size);
+      const length = Math.hypot(nx, ny, 1);
+      const i = (y * size + x) * 4;
+      image.data[i] = ((nx / length) * 0.5 + 0.5) * 255;
+      image.data[i + 1] = ((ny / length) * 0.5 + 0.5) * 255;
+      image.data[i + 2] = ((1 / length) * 0.5 + 0.5) * 255;
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(5, 7);
+  return texture;
+};
 
-    const [backCanvasTex, setBackCanvasTex] = useState(null);
-    const { t, i18n } = useTranslation();
-    const isArabic = i18n.language === 'ar';
+const buildWeaveTexture = () => {
+  const size = 128;
+  const threads = 8;
+  const random = seeded(19);
+  const fiber = Float32Array.from({ length: size * size }, () => random());
+  const profile = f => Math.sqrt(Math.max(0, 1 - 4 * f * f));
+  const height = (x, y) => {
+    const px = ((x % size) + size) % size;
+    const py = ((y % size) + size) % size;
+    const u = (px / size) * threads;
+    const v = (py / size) * threads;
+    const cu = Math.floor(u);
+    const cv = Math.floor(v);
+    const fu = u - cu - 0.5;
+    const fv = v - cv - 0.5;
+    const lift = (cu + cv) % 2 === 0;
+    const warp = profile(fu) * (0.55 + 0.45 * Math.cos(fv * Math.PI * (lift ? 1 : 0.6)));
+    const weft = profile(fv) * (0.55 + 0.45 * Math.cos(fu * Math.PI * (lift ? 0.6 : 1)));
+    return (lift ? Math.max(warp, weft * 0.7) : Math.max(weft, warp * 0.7)) + fiber[py * size + px] * 0.08;
+  };
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (height(x - 1, y) - height(x + 1, y)) * 1.6;
+      const ny = (height(x, y - 1) - height(x, y + 1)) * 1.6;
+      const length = Math.hypot(nx, ny, 1);
+      const i = (y * size + x) * 4;
+      data[i] = ((nx / length) * 0.5 + 0.5) * 255;
+      data[i + 1] = ((ny / length) * 0.5 + 0.5) * 255;
+      data[i + 2] = ((1 / length) * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+};
 
-    useEffect(() => {
-        if (backImage) return;
-        let cancelled = false;
+const drawFitted = (ctx, image, width, height, fit) => {
+  const scale = (fit === 'contain' ? Math.min : Math.max)(width / image.width, height / image.height);
+  const w = image.width * scale;
+  const h = image.height * scale;
+  ctx.drawImage(image, (width - w) / 2, fit === 'cover' ? 0 : (height - h) / 2, w, h);
+};
 
-        const traceRoundedRect = (ctx, x, y, w, h, r) => {
-            ctx.beginPath();
-            ctx.moveTo(x + r, y);
-            ctx.arcTo(x + w, y, x + w, y + h, r);
-            ctx.arcTo(x + w, y + h, x, y + h, r);
-            ctx.arcTo(x, y + h, x, y, r);
-            ctx.arcTo(x, y, x + w, y, r);
-            ctx.closePath();
-        };
+const paintFace = (canvas, image, color, fit, top = 0) => {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.fillStyle = toCss(color);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (image) {
+    const inset = Math.round(canvas.height * top);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, inset, canvas.width, canvas.height - inset);
+    ctx.clip();
+    ctx.translate(0, inset);
+    drawFitted(ctx, image, canvas.width, canvas.height - inset, fit);
+    ctx.restore();
+  }
+};
 
-        const draw = (img) => {
-            if (cancelled) return;
-            // 2x the old 512x720 baseline — the same canvas ends up resampled
-            // into a fixed-size UV rect in the card's texture atlas, so extra
-            // source resolution is what keeps the name/role text crisp rather
-            // than soft on retina displays.
-            const w = 1024, h = 1440;
-            const c = document.createElement('canvas');
-            c.width = w; c.height = h;
-            const ctx = c.getContext('2d');
+const paintStrap = (canvas, image, color) => {
+  const across = 192;
+  const along = image ? clamp(Math.round((image.width / image.height) * across), 64, 2048) : across * 2;
+  canvas.width = across;
+  canvas.height = along;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return along / across;
+  ctx.fillStyle = toCss(color);
+  ctx.fillRect(0, 0, across, along);
+  if (image) {
+    ctx.save();
+    ctx.translate(across, 0);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(image, 0, 0, along, across);
+    ctx.restore();
+    return along / across;
+  }
+  const ink = luminance(color) > 0.5 ? [0, 0, 0] : [1, 1, 1];
+  ctx.fillStyle = toCss(ink, 0.05);
+  for (let y = 0; y < along; y += 4) ctx.fillRect(0, y, across, 1);
+  ctx.fillStyle = toCss(ink, 0.2);
+  for (let y = 0; y < along; y += 14) {
+    ctx.fillRect(across * 0.075, y, 2, 8);
+    ctx.fillRect(across * 0.925 - 2, y, 2, 8);
+  }
+  return along / across;
+};
 
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, w, h);
+const createSimulation = () => {
+  const vectors = () => Array.from({ length: JOINTS + 1 }, () => new THREE.Vector3());
+  return {
+    nodes: vectors(),
+    previous: vectors(),
+    velocities: vectors(),
+    lengths: new Float64Array(JOINTS),
+    impulses: new Float64Array(JOINTS),
+    rest: 1,
+    anchor: new THREE.Vector3(),
+    body: {
+      position: new THREE.Vector3(),
+      previous: new THREE.Vector3(),
+      velocity: new THREE.Vector3(),
+      quaternion: new THREE.Quaternion(),
+      previousQuaternion: new THREE.Quaternion(),
+      angular: new THREE.Vector3(),
+      mass: 1,
+      inverseInertia: new THREE.Vector3(1, 1, 1),
+      hang: new THREE.Vector3()
+    },
+    grab: null,
+    turn: 0,
+    twist: 0,
+    twistRaw: 0,
+    calm: 0
+  };
+};
 
-            // Portrait sits in its own framed, rounded area with margin on every
-            // side — an ID-badge portrait, not an edge-to-edge photo — so it
-            // reads as a deliberate focal element rather than a full-bleed crop.
-            // ~15% larger than the original 680x780 frame (same aspect ratio,
-            // derived from it rather than a second guessed number) so the
-            // portrait reads as the clear focal point of the back face.
-            const ORIGINAL_PORTRAIT_ASPECT = 680 / 780;
-            const frameW = 780;
-            const frameH = Math.round(frameW / ORIGINAL_PORTRAIT_ASPECT);
-            const frameX = (w - frameW) / 2;
-            const frameRadius = 36;
+const createScratch = () => ({
+  a: new THREE.Vector3(),
+  b: new THREE.Vector3(),
+  c: new THREE.Vector3(),
+  d: new THREE.Vector3(),
+  e: new THREE.Vector3(),
+  f: new THREE.Vector3(),
+  g: new THREE.Vector3(),
+  pin: new THREE.Vector3(),
+  q: new THREE.Quaternion(),
+  r: new THREE.Quaternion()
+});
 
-            // Name — the largest, primary text on the back face. Portrait
-            // stays the dominant element; name is the clear secondary focus;
-            // role is comfortably readable without competing with either. Both
-            // use most of the card's printable width now instead of sitting in
-            // a narrow column — SAFE_MARGIN is the only hard edge constraint;
-            // fitFontSize below measures the actual rendered text and only
-            // ever shrinks a size down from its target, so this stays correct
-            // even if the translated name/role text changes length later.
-            const name = t('hero.lanyard.name');
-            const roleLine1 = t('hero.lanyard.roleLine1');
-            const roleLine2 = t('hero.lanyard.roleLine2');
-            const centerX = w / 2;
-            const SAFE_MARGIN = 72;
-            const printableWidth = w - SAFE_MARGIN * 2;
+const applyInverseInertia = (body, vector, out, scratch) => {
+  scratch.r.copy(body.quaternion).invert();
+  out.copy(vector).applyQuaternion(scratch.r);
+  out.set(out.x * body.inverseInertia.x, out.y * body.inverseInertia.y, out.z * body.inverseInertia.z);
+  return out.applyQuaternion(body.quaternion);
+};
 
-            const nameFont = size => (isArabic ? `700 ${size}px "Thmanyah Display", serif` : `bold ${size}px Georgia, serif`);
-            const roleFont = size => (isArabic ? `600 ${size}px "Thmanyah Sans", sans-serif` : `500 ${size}px Inter, Arial, sans-serif`);
-            const fitFontSize = (text, baseSize, fontBuilder) => {
-                ctx.font = fontBuilder(baseSize);
-                const measured = ctx.measureText(text).width;
-                return measured > printableWidth ? baseSize * (printableWidth / measured) : baseSize;
-            };
+const rotateBody = (q, w) => {
+  const { x: qx, y: qy, z: qz, w: qw } = q;
+  q.x += 0.5 * (w.x * qw + w.y * qz - w.z * qy);
+  q.y += 0.5 * (w.y * qw + w.z * qx - w.x * qz);
+  q.z += 0.5 * (w.z * qw + w.x * qy - w.y * qx);
+  q.w += 0.5 * (-w.x * qx - w.y * qy - w.z * qz);
+  q.normalize();
+};
 
-            const nameSize = fitFontSize(name, isArabic ? 92 : 104, nameFont);
-            const roleBaseSize = isArabic ? 48 : 44;
-            const roleSize = Math.min(
-                fitFontSize(roleLine1, roleBaseSize, roleFont),
-                fitFontSize(roleLine2, roleBaseSize, roleFont)
-            );
+const bodyWeight = (body, r, normal, scratch) => {
+  const rn = scratch.c.crossVectors(r, normal);
+  return 1 / body.mass + rn.dot(applyInverseInertia(body, rn, scratch.d, scratch));
+};
 
-            // Gap from the frame's bottom edge to the name's baseline, and from
-            // the name's baseline down through both role lines — both grew
-            // along with the type sizes above so the extra breathing room
-            // scales with what it's separating, rather than staying fixed
-            // while the text around it gets bigger.
-            const frameToNameGap = 130;
-            const roleGap1 = isArabic ? 80 : 68;
-            const roleLineHeight = roleSize * (isArabic ? 1.5 : 1.35);
-            // Rough descender clearance below the last role line's baseline —
-            // enough to know where the text block visually ends, for centering.
-            const roleDescender = roleSize * 0.28;
+const pushBody = (body, r, impulse, scratch) => {
+  body.position.addScaledVector(impulse, 1 / body.mass);
+  rotateBody(body.quaternion, applyInverseInertia(body, scratch.e.crossVectors(r, impulse), scratch.f, scratch));
+};
 
-            const contentHeight = frameH + frameToNameGap + roleGap1 + roleLineHeight + roleDescender;
-            const frameY = Math.round((h - contentHeight) / 2);
-            const nameY = frameY + frameH + frameToNameGap;
+const solveSegment = (sim, i, h, physics, scratch) => {
+  const { nodes, body } = sim;
+  const a = nodes[i];
+  const wa = i === 0 ? 0 : NODE_WEIGHT;
+  const last = i === JOINTS - 1;
+  const r = scratch.g;
+  let b = nodes[i + 1];
+  if (last) {
+    r.copy(body.hang).applyQuaternion(body.quaternion);
+    b = scratch.b.copy(body.position).add(r);
+  }
+  const delta = scratch.a.subVectors(b, a);
+  const length = delta.length();
+  const stretch = length - sim.rest;
+  if (stretch <= 0 || length < 1e-9) return;
+  const normal = delta.divideScalar(length);
+  const wb = last ? bodyWeight(body, r, normal, scratch) : NODE_WEIGHT;
+  const rate = (length - sim.lengths[i]) / h;
+  const tension =
+    physics.hold * Math.tanh((physics.stiffness * stretch) / physics.hold) +
+    physics.spring * stretch +
+    physics.bandDamping * Math.max(0, rate);
+  const room = tension * h * h - sim.impulses[i];
+  if (room <= 0) return;
+  const lambda = Math.min(stretch / (wa + wb), room);
+  sim.impulses[i] += lambda;
+  if (wa) a.addScaledVector(normal, lambda * wa);
+  if (last) pushBody(body, r, normal.multiplyScalar(-lambda), scratch);
+  else b.addScaledVector(normal, -lambda * wb);
+};
 
-            // Soft elevation behind the frame, matching the card's own
-            // restrained, non-neon materials — scaled with the frame so it
-            // reads the same relative weight as before, not thinner.
-            ctx.save();
-            ctx.shadowColor = 'rgba(0,0,0,0.16)';
-            ctx.shadowBlur = 41;
-            ctx.shadowOffsetY = 14;
-            ctx.fillStyle = '#ffffff';
-            traceRoundedRect(ctx, frameX, frameY, frameW, frameH, frameRadius);
-            ctx.fill();
-            ctx.restore();
+const solvePin = (body, grab, target, scratch) => {
+  const r = scratch.g.copy(grab.local).applyQuaternion(body.quaternion);
+  const delta = scratch.a.copy(target).sub(body.position).sub(r);
+  const distance = delta.length();
+  if (distance < 1e-9) return;
+  const normal = delta.divideScalar(distance);
+  const lambda = distance / bodyWeight(body, r, normal, scratch);
+  pushBody(body, r, normal.multiplyScalar(lambda), scratch);
+};
 
-            // Photo, cover-fit and clipped to the same rounded frame, top-biased
-            // so a face/head is never cropped out.
-            ctx.save();
-            traceRoundedRect(ctx, frameX, frameY, frameW, frameH, frameRadius);
-            ctx.clip();
-            const scale = Math.max(frameW / img.width, frameH / img.height);
-            const dw = img.width * scale;
-            const dh = img.height * scale;
-            const dx = frameX + (frameW - dw) / 2;
-            const dy = frameY;
-            ctx.drawImage(img, dx, dy, dw, dh);
-            ctx.restore();
+const placeHanging = (sim, layout, intro, scratch) => {
+  const { nodes, previous, velocities, body, anchor } = sim;
+  nodes[0].copy(anchor);
+  for (let i = 1; i <= JOINTS; i++) {
+    nodes[i].copy(nodes[i - 1]);
+    if (intro) nodes[i].x += sim.rest;
+    else nodes[i].y -= sim.rest;
+  }
+  body.quaternion.identity();
+  if (intro) body.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  body.hang.set(0, layout.hangY, 0);
+  const offset = scratch.a.copy(body.hang).applyQuaternion(body.quaternion);
+  body.position.copy(nodes[JOINTS]).sub(offset);
+  body.previous.copy(body.position);
+  body.previousQuaternion.copy(body.quaternion);
+  body.velocity.set(0, 0, 0);
+  body.angular.set(0, 0, 0);
+  for (let i = 0; i <= JOINTS; i++) {
+    previous[i].copy(nodes[i]);
+    velocities[i].set(0, 0, 0);
+  }
+  sim.lengths.fill(sim.rest);
+  sim.turn = 0;
+  sim.twist = 0;
+  sim.twistRaw = 0;
+  sim.calm = 0;
+};
 
-            // A subtle hairline frame on top of the photo edge.
-            ctx.save();
-            traceRoundedRect(ctx, frameX + 1.5, frameY + 1.5, frameW - 3, frameH - 3, frameRadius - 1.5);
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = 'rgba(0,0,0,0.1)';
-            ctx.stroke();
-            ctx.restore();
+const configureSimulation = (sim, layout, length) => {
+  sim.rest = length / JOINTS;
+  const { width, height } = layout;
+  const body = sim.body;
+  const t = THICKNESS + BEVEL * 2;
+  body.mass = 1;
+  body.inverseInertia.set(
+    12 / (height * height + t * t),
+    12 / (width * width + t * t),
+    12 / (width * width + height * height)
+  );
+  body.hang.set(0, layout.hangY, 0);
+};
 
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#111111';
-            ctx.font = nameFont(nameSize);
-            // A touch of tracking on the name only, Latin only — a classic
-            // premium wordmark treatment that Arabic's cursive letter-joining
-            // can't take (same reasoning as the hero terminal's ASCII banner
-            // staying Latin-only: tracking out a joined script breaks its
-            // letterforms rather than just spacing them).
-            if ('letterSpacing' in ctx) ctx.letterSpacing = isArabic ? '0px' : '0.5px';
-            ctx.fillText(name, centerX, nameY);
-            if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+const stepSimulation = (sim, dt, physics, time, maxStep, scratch) => {
+  const steps = Math.max(1, Math.ceil(dt / maxStep - 1e-6));
+  const h = dt / steps;
+  const { nodes, previous, velocities, body } = sim;
+  const windX = physics.breeze * (Math.sin(time * 0.53) * 0.7 + Math.sin(time * 1.31 + 1.7) * 0.3) * 3;
+  const windZ = physics.breeze * Math.sin(time * 0.37 + 0.6) * 2;
+  const grab = sim.grab;
+  const pin = scratch.pin;
+  const nodeDrag = Math.exp(-physics.nodeDrag * h);
+  const linearDrag = Math.exp(-physics.linearDrag * h);
+  const angularDrag = Math.exp(-physics.angularDrag * h);
 
-            // Role — visibly smaller and lighter, never competing with the name.
-            // Arabic needs noticeably more line-height than Latin here: Thmanyah's
-            // taller ascenders/descenders collide at the same tight spacing that
-            // reads fine for the English Inter lines (same lesson as the hero
-            // terminal's banner/prompt sizing).
-            ctx.fillStyle = '#666666';
-            ctx.font = roleFont(roleSize);
-            ctx.fillText(roleLine1, centerX, nameY + roleGap1);
-            ctx.fillText(roleLine2, centerX, nameY + roleGap1 + roleLineHeight);
+  for (let s = 0; s < steps; s++) {
+    for (let i = 1; i < JOINTS; i++) {
+      const v = velocities[i];
+      v.y -= physics.gravity * h;
+      v.x += windX * h;
+      v.z += windZ * h;
+      previous[i].copy(nodes[i]);
+      nodes[i].addScaledVector(v, h);
+    }
 
-            const tex = new THREE.CanvasTexture(c);
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.needsUpdate = true;
-            // Release the previous back-face texture's GPU memory before
-            // swapping in the new one (this effect re-runs on every
-            // language switch).
-            setBackCanvasTex(prev => {
-                if (prev && prev !== tex) prev.dispose();
-                return tex;
-            });
-        };
+    body.previous.copy(body.position);
+    body.previousQuaternion.copy(body.quaternion);
+    const q = body.quaternion;
+    if (grab) {
+      const turn = scratch.q.copy(grab.rotation).multiply(scratch.r.copy(q).invert());
+      if (turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);
+      const torque = scratch.a.set(turn.x, turn.y, turn.z).multiplyScalar(2 * physics.grip);
+      torque.addScaledVector(body.angular, -physics.gripDamping);
+      body.angular.addScaledVector(applyInverseInertia(body, torque, scratch.b, scratch), h);
+    }
+    const up = scratch.a.set(0, 1, 0).applyQuaternion(q);
+    const front = scratch.b.set(-up.x * up.z, -up.y * up.z, 1 - up.z * up.z);
+    if (front.lengthSq() > 1e-3) {
+      const facing = scratch.d.set(0, 0, 1).applyQuaternion(q);
+      const raw = Math.atan2(scratch.e.crossVectors(front, facing).dot(up), front.dot(facing));
+      let turned = raw - sim.twistRaw;
+      if (turned > Math.PI) turned -= Math.PI * 2;
+      else if (turned < -Math.PI) turned += Math.PI * 2;
+      sim.twist += turned;
+      sim.twistRaw = raw;
+    }
+    if (!grab) {
+      const spin = body.angular.dot(up);
+      body.angular.addScaledVector(up, (physics.twist * (sim.turn - sim.twist) - physics.twistDamping * spin) * h);
+    }
+    body.velocity.y -= physics.gravity * h;
+    body.velocity.x += windX * 0.35 * h;
+    body.velocity.z += windZ * 0.35 * h;
+    body.position.addScaledVector(body.velocity, h);
+    rotateBody(body.quaternion, scratch.f.copy(body.angular).multiplyScalar(h));
 
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.src = '/ME.jpeg';
-        img.onload = () => {
-            // Thmanyah Display/Sans load async via @font-face — wait for the
-            // fonts actually in use before drawing, so Arabic text never
-            // silently falls back to the browser's default serif.
-            const fontsReady = typeof document !== 'undefined' && document.fonts?.ready ? document.fonts.ready : Promise.resolve();
-            fontsReady.then(() => draw(img));
-        };
+    sim.impulses.fill(0);
+    if (grab) pin.lerpVectors(grab.from, grab.target, (s + 1) / steps);
+    for (let iteration = 0; iteration < ITERATIONS; iteration++) {
+      for (let i = 0; i < JOINTS; i++) solveSegment(sim, i, h, physics, scratch);
+      if (grab) solvePin(body, grab, pin, scratch);
+    }
 
-        return () => {
-            cancelled = true;
-        };
-    }, [backImage, t, isArabic]);
-    const backTex = useTexture(backImage || '/ME.jpeg');
+    for (let i = 1; i < JOINTS; i++) {
+      const v = velocities[i].subVectors(nodes[i], previous[i]).divideScalar(h).multiplyScalar(nodeDrag);
+      v.multiplyScalar(1 / (1 + physics.nodeAir * v.length() * h));
+    }
+    body.velocity.subVectors(body.position, body.previous).divideScalar(h);
+    const dq = scratch.q.copy(body.previousQuaternion).invert().premultiply(body.quaternion);
+    body.angular.set(dq.x, dq.y, dq.z).multiplyScalar((2 / h) * (dq.w < 0 ? -1 : 1));
 
-    // Composite the front/back images into the card's texture atlas (front = left
-    // half, back = right half). Each image is drawn aspect-preserving (no stretch).
-    const cardMap = useMemo(() => {
-        const baseMap = materials.base.map;
-        if (!frontTex.image && !backImage && !backCanvasTex) return baseMap;
+    const normal = scratch.a.set(0, 0, 1).applyQuaternion(body.quaternion);
+    const across = body.velocity.dot(normal);
+    const along = scratch.b.copy(body.velocity).addScaledVector(normal, -across);
+    along.multiplyScalar(1 / (1 + physics.air * along.length() * h));
+    body.velocity
+      .copy(along)
+      .addScaledVector(normal, across / (1 + physics.broadside * Math.abs(across) * h))
+      .multiplyScalar(linearDrag);
+    body.angular.multiplyScalar(angularDrag / (1 + physics.spinAir * body.angular.length() * h));
+    if (body.velocity.lengthSq() > 3600) body.velocity.setLength(60);
+    if (body.angular.lengthSq() > 1600) body.angular.setLength(40);
 
-        const baseImg = baseMap.image;
-        const W = baseImg.width;
-        const H = baseImg.height;
-        const canvas = document.createElement('canvas');
-        canvas.width = W;
-        canvas.height = H;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return baseMap;
-        // Keep the original baked atlas for the card edges and any untouched face.
-        ctx.drawImage(baseImg, 0, 0, W, H);
+    nodes[JOINTS].copy(body.hang).applyQuaternion(body.quaternion).add(body.position);
+    for (let i = 0; i < JOINTS; i++) sim.lengths[i] = nodes[i].distanceTo(nodes[i + 1]);
+  }
 
-        const drawFitted = (img, rect) => {
-            const rx = rect.x * W;
-            const ry = rect.y * H;
-            const rw = rect.w * W;
-            const rh = rect.h * H;
-            // always cover — fill the rect completely, no letterboxing
-            const scale = Math.max(rw / img.width, rh / img.height);
-            const dw = img.width * scale;
-            const dh = img.height * scale;
-            const dx = rx + (rw - dw) / 2;
-            // bias to top so the face/head is visible rather than centered
-            const dy = ry;
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(rx, ry, rw, rh);
-            ctx.clip();
-            ctx.drawImage(img, dx, dy, dw, dh);
-            ctx.restore();
-        };
+  if (grab) grab.from.copy(grab.target);
 
-        // front face — white base first, then photo on top
-        const frx = FRONT_UV_RECT.x * W;
-        const fry = FRONT_UV_RECT.y * H;
-        const frw = FRONT_UV_RECT.w * W;
-        const frh = FRONT_UV_RECT.h * H;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(frx, fry, frw, frh);
-        if (frontTex.image) drawFitted(frontTex.image, FRONT_UV_RECT);
+  let energy = body.velocity.lengthSq() + body.angular.lengthSq() * 0.3;
+  for (let i = 1; i < JOINTS; i++) energy += velocities[i].lengthSq() * 0.05;
+  sim.calm = energy < 2e-4 ? sim.calm + dt : 0;
+};
 
-        // back face
-        if (backImage && backTex.image) {
-            drawFitted(backTex.image, BACK_UV_RECT);
-        } else if (backCanvasTex) {
-            const rx = BACK_UV_RECT.x * W;
-            const ry = BACK_UV_RECT.y * H;
-            const rw = BACK_UV_RECT.w * W;
-            const rh = BACK_UV_RECT.h * H;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(rx, ry, rw, rh);
-            ctx.drawImage(backCanvasTex.image, rx, ry, rw, rh);
-        }
+const Lanyard = ({
+  frontImage,
+  backImage,
+  imageFit = 'cover',
+  cardColor = '#ffffff',
+  orientation = 'portrait',
+  finish = 'glossy',
+  cornerRadius = 0.3,
+  size,
+  anchor = 'responsive',
+  strapLength = 0.5,
+  strapImage,
+  strapColor = '#111111',
+  strapWidth = 0.65,
+  metal = 'silver',
+  gravity = 1,
+  damping = 0.5,
+  elasticity = 0.5,
+  breeze = 0.5,
+  interactive = true,
+  intro = true,
+  className = '',
+  style
+}) => {
+  const containerRef = useRef(null);
+  const settingsRef = useRef(null);
+  const { t, i18n } = useTranslation();
+  const quality = usePerformanceTier();
+  const visible = useInViewport(containerRef, { rootMargin: '0px' });
+  const isArabic = i18n.resolvedLanguage === 'ar';
+  const print = useMemo(() => ({
+    isArabic, name: t('hero.lanyard.name'),
+    roleLine1: t('hero.lanyard.roleLine1'), roleLine2: t('hero.lanyard.roleLine2')
+  }), [t, isArabic]);
+  const applyRef = useRef(null);
 
-        const composite = new THREE.CanvasTexture(canvas);
-        composite.colorSpace = THREE.SRGBColorSpace;
-        composite.flipY = baseMap.flipY;
-        composite.anisotropy = 16;
-        composite.needsUpdate = true;
-        return composite;
-    }, [backImage, frontTex, backTex, backCanvasTex, materials.base.map]);
+  settingsRef.current = {
+    frontImage,
+    backImage,
+    print, visible, ...quality,
+    imageFit: imageFit === 'contain' ? 'contain' : 'cover',
+    cardColor,
+    orientation: orientation === 'landscape' ? 'landscape' : 'portrait',
+    finish,
+    cornerRadius,
+    size,
+    anchor,
+    strapLength,
+    strapImage,
+    strapColor,
+    strapWidth,
+    metal,
+    gravity,
+    damping,
+    elasticity,
+    breeze,
+    interactive,
+    intro
+  };
 
-    // Dispose the composited atlas texture when it's replaced (deps above
-    // change, e.g. language switch) or on unmount — it's a texture we
-    // allocate here, not the shared glTF material map, so nothing else
-    // frees it.
-    useEffect(() => {
-        const baseMap = materials.base.map;
-        return () => {
-            if (cardMap && cardMap !== baseMap && typeof cardMap.dispose === 'function') {
-                cardMap.dispose();
-            }
-        };
-    }, [cardMap, materials.base.map]);
-    // One Catmull-Rom per strand, five control points each: fixed anchor,
-    // the strand's three physics bodies (smoothed), and the shared
-    // connector. Point order is anchor → connector so the sweep's `s`
-    // parameter runs 0 at the mount and 1 at the card — which is what the
-    // twist falloff in updateStrapGeometry keys off.
-    const [curves] = useState(() => ({
-        left: new THREE.CatmullRomCurve3(
-            Array.from({ length: 5 }, () => new THREE.Vector3()), false, 'chordal'
-        ),
-        right: new THREE.CatmullRomCurve3(
-            Array.from({ length: 5 }, () => new THREE.Vector3()), false, 'chordal'
-        ),
-    }));
-    const [dragged, drag] = useState(false);
-    const [hovered, hover] = useState(false);
-    const idleStartedAt = useRef(null);
-    // Torsion currently applied at the card end of both strands — eased
-    // toward the card's live yaw every frame rather than snapped to it, so
-    // twists wind up and dissipate gradually.
-    const twistRef = useRef(0);
+  useEffect(() => {
+    applyRef.current?.();
+  });
 
-    const cheapStrap = isMobile || lowDetail;
-    const strapRings = cheapStrap ? STRAP_RINGS_MOBILE : STRAP_RINGS_DESKTOP;
-    const strapRadial = cheapStrap ? STRAP_RADIAL_MOBILE : STRAP_RADIAL_DESKTOP;
-    const strapGeoL = useMemo(() => createStrapGeometry(strapRings, strapRadial), [strapRings, strapRadial]);
-    const strapGeoR = useMemo(() => createStrapGeometry(strapRings, strapRadial), [strapRings, strapRadial]);
-    useEffect(() => () => {
-        strapGeoL.dispose();
-        strapGeoR.dispose();
-    }, [strapGeoL, strapGeoR]);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
 
-    const strapHalfWidth = STRAP_HALF_WIDTH * lanyardWidth;
-    const strapHalfThick = STRAP_HALF_THICK * lanyardWidth;
+    const scratch = createScratch();
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
+    } catch {
+      return undefined;
+    }
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1;
+    const canvas = renderer.domElement;
+    canvas.className = 'lanyard-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.visibility = 'hidden';
+    container.appendChild(canvas);
 
-    // V-shape layout. hangLength is the vertical drop below the anchor
-    // bodies and reproduces the old rope's totals — desktop 4×0.75, mobile
-    // 4×0.54; the old [0,1,0] start-anchor lift is instead baked into the
-    // anchors' own y=+1 positions in the JSX below, NOT added here too —
-    // so the card still comes to rest at the same height as before. Each
-    // strand is the hypotenuse from its own spread-out anchor down to that
-    // meeting point. The two strands are deliberately NOT the same length:
-    // a real hanging lanyard always sits a hair uneven, so the left strand
-    // runs ~4% long (visible slack) against a near-taut right strand.
-    const anchorSpread = isMobile ? 0.5 : 0.7;
-    const hangLength = isMobile ? ropeScale * 2.16 : ropeScale * 3;
-    const strandTotal = Math.hypot(hangLength, anchorSpread);
-    const strandSegL = (strandTotal * 1.035) / 4;
-    const strandSegR = (strandTotal * 0.995) / 4;
+    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const scene = new THREE.Scene();
+    let environment;
+    let ready = false;
+    let lost = false;
+    const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    keyLight.position.set(-2.5, 4, 6);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.35);
+    fillLight.position.set(3, -1, 4);
+    scene.add(keyLight, fillLight);
 
-    const cardJointOffset = isMobile
-        ? 2.1 * ropeScale
-        : (1.65 + (cardScale - 2.25) * 0.9 + (cardY + 1.2)) * ropeScale;
+    const imageCache = new Map();
+    const images = { front: null, back: null, strap: null };
+    const frontCanvas = document.createElement('canvas');
+    const backCanvas = document.createElement('canvas');
+    const strapCanvas = document.createElement('canvas');
+    const frontTexture = makeCanvasTexture(frontCanvas, anisotropy);
+    const backTexture = makeCanvasTexture(backCanvas, anisotropy);
+    const strapTexture = makeCanvasTexture(strapCanvas, anisotropy);
+    strapTexture.wrapS = THREE.ClampToEdgeWrapping;
+    strapTexture.wrapT = THREE.RepeatWrapping;
+    const grain = buildGrainTexture();
+    const weave = buildWeaveTexture();
+    const foilUniforms = {
+      foilStrength: { value: 0 },
+      foilAspect: { value: 1.4 },
+      foilKey: { value: new THREE.Vector3() },
+      foilFill: { value: new THREE.Vector3() },
+      foilTop: { value: new THREE.Vector3() }
+    };
+    const injectFoil = shader => {
+      Object.assign(shader.uniforms, foilUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${FOIL_VERTEX_HEAD}`)
+        .replace('#include <project_vertex>', `#include <project_vertex>\n${FOIL_VERTEX_BODY}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${FOIL_FRAGMENT_HEAD}`)
+        .replace('#include <opaque_fragment>', `${FOIL_FRAGMENT_BODY}\n#include <opaque_fragment>`);
+    };
 
-    useRopeJoint(fixedL, l1, [[0, 0, 0], [0, 0, 0], strandSegL]);
-    useRopeJoint(l1, l2, [[0, 0, 0], [0, 0, 0], strandSegL]);
-    useRopeJoint(l2, l3, [[0, 0, 0], [0, 0, 0], strandSegL]);
-    useRopeJoint(l3, connector, [[0, 0, 0], [0, 0, 0], strandSegL]);
-
-    useRopeJoint(fixedR, r1, [[0, 0, 0], [0, 0, 0], strandSegR]);
-    useRopeJoint(r1, r2, [[0, 0, 0], [0, 0, 0], strandSegR]);
-    useRopeJoint(r2, r3, [[0, 0, 0], [0, 0, 0], strandSegR]);
-    useRopeJoint(r3, connector, [[0, 0, 0], [0, 0, 0], strandSegR]);
-
-    // The card hangs off the connector — the one place both strands and
-    // the badge mechanically meet, exactly like a real clasp. A spherical
-    // joint (a hinge point, not a weld) is what lets the badge yaw/pitch
-    // under the clasp without the strands having to rigidly follow.
-    useSphericalJoint(connector, card, [
-        [0, 0, 0],
-        [0, cardJointOffset, 0],
-    ]);
-
-    useEffect(() => {
-        if (hovered) {
-            document.body.style.cursor = dragged ? 'grabbing' : 'grab';
-            return () => void (document.body.style.cursor = 'auto');
-        }
-    }, [hovered, dragged]);
-
-    useFrame((state, delta) => {
-        if (dragged) {
-            idleStartedAt.current = state.clock.elapsedTime;
-
-            vec.set(state.pointer.x, state.pointer.y, 0.5).unproject(state.camera);
-            dir.copy(vec).sub(state.camera.position).normalize();
-            vec.add(dir.multiplyScalar(state.camera.position.length()));
-            [card, connector, l1, l2, l3, r1, r2, r3, fixedL, fixedR].forEach(ref => ref.current?.wakeUp());
-            card.current?.setNextKinematicTranslation({ x: vec.x - dragged.x, y: vec.y - dragged.y, z: vec.z - dragged.z });
-        }
-        const bodiesReady = fixedL.current && fixedR.current
-            && l1.current && l2.current && l3.current
-            && r1.current && r2.current && r3.current
-            && connector.current && card.current;
-        if (bodiesReady) {
-            const safeDelta = Number.isFinite(delta)
-                ? THREE.MathUtils.clamp(delta, 0, MAX_ROPE_VISUAL_DELTA)
-                : 0;
-            const anchorLPos = fixedL.current.translation();
-            const anchorRPos = fixedR.current.translation();
-            const l1Pos = l1.current.translation();
-            const l2Pos = l2.current.translation();
-            const l3Pos = l3.current.translation();
-            const r1Pos = r1.current.translation();
-            const r2Pos = r2.current.translation();
-            const r3Pos = r3.current.translation();
-            const connectorPos = connector.current.translation();
-            const ropePositionsAreValid = [
-                anchorLPos, anchorRPos, l1Pos, l2Pos, l3Pos, r1Pos, r2Pos, r3Pos, connectorPos,
-            ].every(isFiniteVector);
-
-            if (ropePositionsAreValid) {
-                // A real strap isn't equally slack everywhere along its
-                // length — it's more restrained near where it's mounted and
-                // has more give toward its free end. Per strand: the body
-                // nearest the anchor settles fastest/stiffest, the one
-                // nearest the clasp slowest/softest. The connector itself is
-                // NEVER smoothed: it's the point the card physically hangs
-                // from, and any added lag there would visibly detach the
-                // strap from the badge's own motion.
-                [
-                    [l1, l1Pos, 1.25], [l2, l2Pos, 1], [l3, l3Pos, 0.78],
-                    [r1, r1Pos, 1.25], [r2, r2Pos, 1], [r3, r3Pos, 0.78],
-                ].forEach(([ref, position, speedMultiplier]) => {
-                    if (!ref.current.lerped || !isFiniteVector(ref.current.lerped)) {
-                        ref.current.lerped = new THREE.Vector3().copy(position);
-                    }
-
-                    const clampedDistance = THREE.MathUtils.clamp(
-                        ref.current.lerped.distanceTo(position),
-                        0.1,
-                        1
-                    );
-                    const interpolationSpeed = (minSpeed + clampedDistance * (maxSpeed - minSpeed)) * speedMultiplier;
-                    const interpolationAlpha = THREE.MathUtils.clamp(safeDelta * interpolationSpeed, 0, 1);
-                    ref.current.lerped.lerp(position, interpolationAlpha);
-                });
-
-                curves.left.points[0].copy(anchorLPos);
-                curves.left.points[1].copy(l1.current.lerped);
-                curves.left.points[2].copy(l2.current.lerped);
-                curves.left.points[3].copy(l3.current.lerped);
-                curves.left.points[4].copy(connectorPos);
-
-                curves.right.points[0].copy(anchorRPos);
-                curves.right.points[1].copy(r1.current.lerped);
-                curves.right.points[2].copy(r2.current.lerped);
-                curves.right.points[3].copy(r3.current.lerped);
-                curves.right.points[4].copy(connectorPos);
-
-                // Torsion follows the badge's yaw, eased in over ~0.2s so a
-                // spin winds the strap up and a stop lets it visibly relax
-                // back — never an instant snap. The proxy for "how far
-                // yawed" is the rotation quaternion's own y-component (the
-                // same cheap trick the face-forward restoring torque below
-                // already uses on this exact value) rather than an Euler
-                // decomposition: Euler angles wrap at ±π, which the card's
-                // own momentum can carry it through mid-spin (see the idle
-                // torque below), and that wrap would show up here as
-                // exactly the instant snap this is supposed to avoid. The
-                // quaternion component has no such discontinuity and
-                // naturally saturates instead of growing unboundedly,
-                // which is also a closer match to how real fabric resists
-                // torsion than a raw angle would be.
-                const cardRotQ = card.current.rotation();
-                if (isFiniteVector(cardRotQ)) {
-                    const targetTwist = THREE.MathUtils.clamp(cardRotQ.y * 2.2, -1.1, 1.1);
-                    twistRef.current += (targetTwist - twistRef.current) * Math.min(1, safeDelta * 5);
-                }
-
-                updateStrapGeometry(strapGeoL, curves.left, strapRadial, strapHalfWidth, strapHalfThick, twistRef.current);
-                // Marginally different torsion on the second strand — the two
-                // sides of a real lanyard never wind identically.
-                updateStrapGeometry(strapGeoR, curves.right, strapRadial, strapHalfWidth, strapHalfThick, twistRef.current * 0.88);
-
-                if (connectorMesh.current) {
-                    connectorMesh.current.position.set(connectorPos.x, connectorPos.y, connectorPos.z);
-                }
-            }
-
-            const cardAngularVelocity = card.current.angvel();
-            const cardRotation = card.current.rotation();
-            if (isFiniteVector(cardAngularVelocity) && isFiniteVector(cardRotation)) {
-                ang.copy(cardAngularVelocity);
-                rot.copy(cardRotation);
-
-                // This is the badge's "face forward" restoring torque — the higher
-                // this coefficient, the harder it pulls the card back toward
-                // front-facing every frame, which is what was starving out full
-                // rotations and back-side visibility. Weakened (not removed) so a
-                // drag-release or idle-torque spin can actually carry the card
-                // past 90°/180° before it gets reined back in, while it still
-                // settles front-facing at rest — same as a real badge naturally
-                // hangs, just with a lot more freedom to swing through on the way.
-                card.current.setAngvel({
-                    x: ang.x,
-                    y: ang.y - rot.y * 0.1,
-                    z: ang.z
-                });
-            }
-
-            /* Idle physics motion - keeps the card alive after initial drop */
-            if (!dragged && card.current) {
-                if (idleStartedAt.current === null) {
-                    idleStartedAt.current = state.clock.elapsedTime;
-                }
-
-                const idleAge = state.clock.elapsedTime - idleStartedAt.current;
-
-                /*
-                  Wait a bit so the card finishes the initial drop first.
-                  Then apply tiny physical torque forever.
-                */
-                if (idleAge > 1.4) {
-                    const t = state.clock.elapsedTime;
-
-                    card.current.wakeUp();
-
-                    // Modestly stronger than before (paired with the weaker
-                    // face-forward restoring torque above) — enough for real
-                    // rotational momentum to build up over time and
-                    // occasionally carry into a full spin, without reading as
-                    // continuous or jittery; still a slow, gentle sine/cosine
-                    // drift, just with more energy behind it.
-                    card.current.applyTorqueImpulse(
-                        {
-                            x: Math.sin(t * 0.85) * (isMobile ? 0.0024 : 0.0032),
-                            y: Math.cos(t * 0.65) * (isMobile ? 0.0016 : 0.0022),
-                            z: Math.sin(t * 0.95) * (isMobile ? 0.0019 : 0.0025),
-                        },
-                        true
-                    );
-                }
-            }
-        }
-
-        // Keep the canvas' touch-action in sync with drag state, but only
-        // write to the DOM when it actually changes — this used to run
-        // two style assignments on every single frame.
-        const nextTouchAction = dragged ? 'none' : (isMobile ? 'pan-y' : 'auto');
-        if (lastTouchActionRef.current !== nextTouchAction) {
-            lastTouchActionRef.current = nextTouchAction;
-            const canvas = state.gl.domElement;
-            canvas.style.pointerEvents = 'auto';
-            canvas.style.touchAction = nextTouchAction;
-        }
-
+    const frontMaterial = new THREE.MeshPhysicalMaterial({
+      map: frontTexture,
+      normalMap: grain,
+      normalScale: new THREE.Vector2(0.06, 0.06)
+    });
+    const backMaterial = new THREE.MeshPhysicalMaterial({
+      map: backTexture,
+      normalMap: grain,
+      normalScale: new THREE.Vector2(0.06, 0.06)
+    });
+    frontMaterial.onBeforeCompile = injectFoil;
+    backMaterial.onBeforeCompile = injectFoil;
+    const edgeMaterial = new THREE.MeshPhysicalMaterial();
+    const metalMaterial = new THREE.MeshStandardMaterial({ metalness: 1 });
+    const bandMaterial = new THREE.MeshPhysicalMaterial({
+      map: strapTexture,
+      normalMap: weave,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughness: 0.68,
+      sheen: 1,
+      sheenRoughness: 0.42,
+      sheenColor: new THREE.Color(0.32, 0.32, 0.34),
+      side: THREE.DoubleSide
     });
 
-    return (
-        <>
-            <group
+    const cardGroup = new THREE.Group();
+    const bodyMesh = new THREE.Mesh(undefined, edgeMaterial);
+    const frontMesh = new THREE.Mesh(undefined, frontMaterial);
+    const backMesh = new THREE.Mesh(undefined, backMaterial);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(RING_RADIUS, RING_TUBE, 18, 72), metalMaterial);
+    ring.rotation.y = Math.PI / 2 - 0.7;
+    cardGroup.add(bodyMesh, frontMesh, backMesh, ring);
+    scene.add(cardGroup);
 
-                ref={anchorGroup}
+    const bandGeometry = buildBandGeometry(SAMPLES);
+    const band = new THREE.Mesh(bandGeometry, bandMaterial);
+    band.frustumCulled = false;
+    scene.add(band);
 
-                position={[anchorOffsetX, anchorY, 0]}
-            >
-                {/* Two fixed mounts, spread apart — the top of the V. The left
-                    one hangs a hair higher: real lanyards are never mounted
-                    perfectly level, and this seeds the natural asymmetry the
-                    unequal strand lengths continue below. */}
-                <RigidBody ref={fixedL} {...SEGMENT_PROPS} type="kinematicPosition" position={[-anchorSpread, isMobile ? 0.06 : 1.06, 0]} />
-                <RigidBody ref={fixedR} {...SEGMENT_PROPS} type="kinematicPosition" position={[anchorSpread, isMobile ? 0 : 1, 0]} />
+    const clampGroup = new THREE.Group();
+    const clampMesh = new THREE.Mesh(buildClampGeometry(STRAP_WIDTH), metalMaterial);
+    clampMesh.position.y = EYELET_RADIUS + CLAMP_BODY / 2 - 0.004;
+    const eyelet = new THREE.Mesh(new THREE.TorusGeometry(EYELET_RADIUS, 0.0105, 14, 40), metalMaterial);
+    clampGroup.add(clampMesh, eyelet);
+    scene.add(clampGroup);
 
-                {/* Strand bodies start fanned along each side; gravity pulls
-                    them into the V on the first frames — the same "drop in"
-                    the single rope had. Their colliders match nothing (see
-                    STRAND_COLLIDER_PROPS), so the two chains can cross and
-                    converge freely without contact jitter. */}
-                <RigidBody position={[-anchorSpread * 0.75, 0, 0]} ref={l1} {...SEGMENT_PROPS}>
-                    <BallCollider {...STRAND_COLLIDER_PROPS} />
-                </RigidBody>
-                <RigidBody position={[-anchorSpread * 0.5, 0, 0]} ref={l2} {...SEGMENT_PROPS}>
-                    <BallCollider {...STRAND_COLLIDER_PROPS} />
-                </RigidBody>
-                <RigidBody position={[-anchorSpread * 0.25, 0, 0]} ref={l3} {...SEGMENT_PROPS}>
-                    <BallCollider {...STRAND_COLLIDER_PROPS} />
-                </RigidBody>
-                <RigidBody position={[anchorSpread * 0.75, 0, 0]} ref={r1} {...SEGMENT_PROPS}>
-                    <BallCollider {...STRAND_COLLIDER_PROPS} />
-                </RigidBody>
-                <RigidBody position={[anchorSpread * 0.5, 0, 0]} ref={r2} {...SEGMENT_PROPS}>
-                    <BallCollider {...STRAND_COLLIDER_PROPS} />
-                </RigidBody>
-                <RigidBody position={[anchorSpread * 0.25, 0, 0]} ref={r3} {...SEGMENT_PROPS}>
-                    <BallCollider {...STRAND_COLLIDER_PROPS} />
-                </RigidBody>
+    const sim = createSimulation();
+    const controls = [];
+    const mouth = new THREE.Vector3();
+    const tuck = new THREE.Vector3();
+    const curve = new THREE.CatmullRomCurve3(controls, false, 'centripetal');
+    curve.arcLengthDivisions = 96;
+    const view = { width: 1, height: 1 };
+    let layout = cardLayout('portrait', 0.3);
+    let applied = {};
+    let strapScale = STRAP_WIDTH;
+    let tileRatio = 2;
+    let unsubscribe;
+    let last = 0;
+    let settled = false;
+    let pointerId = null;
+    let time = 0;
+    let alive = true;
+    let placed = false;
+    let hovering = false;
+    let press = null;
+    let imageToken = 0;
+    const drawable = () => alive && ready && !lost && settingsRef.current.visible &&
+      !document.hidden && view.width > 1 && view.height > 1;
+    const stop = () => {
+      unsubscribe?.();
+      unsubscribe = undefined;
+      last = 0;
+    };
 
-                <RigidBody position={[0, -0.25, 0]} ref={connector} {...SEGMENT_PROPS}>
-                    <BallCollider args={[0.05]} collisionGroups={interactionGroups(2, [])} />
-                </RigidBody>
+    const paintFaces = () => {
+      const s = settingsRef.current;
+      const color = parseColor(s.cardColor, [1, 1, 1]);
+      const width = FACE_WIDTH;
+      const height = Math.round((FACE_WIDTH * layout.height) / layout.width);
+      if (frontCanvas.width !== width || frontCanvas.height !== height) {
+        frontCanvas.width = width;
+        frontCanvas.height = height;
+        backCanvas.width = width;
+        backCanvas.height = height;
+        frontTexture.dispose();
+        backTexture.dispose();
+      }
+      paintFace(frontCanvas, images.front, color, s.imageFit, 0.105);
+      const ctx = backCanvas.getContext('2d');
+      if (!s.backImage && images.front && ctx) paintPersonalBack(ctx, images.front, s.print);
+      else paintFace(backCanvas, images.back || images.front, color, s.imageFit);
+      frontTexture.needsUpdate = true;
+      backTexture.needsUpdate = true;
+      start();
+    };
 
-                <RigidBody position={[1.2, -0.4, 0]} ref={card} {...SEGMENT_PROPS} type={dragged ? 'kinematicPosition' : 'dynamic'}>
-                    <CuboidCollider args={[0.8, 1.125, 0.01]} />
-                    <group
-                        scale={cardScale}
-                        position={[0, cardY, -0.05]}
-                        onPointerOver={e => {
-                            if (e.pointerType === 'mouse') hover(true);
-                        }}
-                        onPointerOut={e => {
-                            if (e.pointerType === 'mouse') hover(false);
-                        }}
-                        onPointerUp={e => {
-                            if (e.pointerType !== 'mouse') return;
-                            if (e.target.hasPointerCapture?.(e.pointerId)) {
-                                e.target.releasePointerCapture(e.pointerId);
-                            }
-                            drag(false);
-                        }}
-                        onPointerCancel={e => {
-                            if (e.pointerType !== 'mouse') return;
-                            if (e.target.hasPointerCapture?.(e.pointerId)) {
-                                e.target.releasePointerCapture(e.pointerId);
-                            }
-                            drag(false);
-                        }}
-                        onPointerDown={e => {
-                            if (e.pointerType !== 'mouse') return;
+    const repaintStrap = () => {
+      const s = settingsRef.current;
+      tileRatio = paintStrap(strapCanvas, images.strap, parseColor(s.strapColor, [0.07, 0.07, 0.07]));
+      weave.repeat.set(2, 2 * tileRatio);
+      strapTexture.dispose();
+      strapTexture.needsUpdate = true;
+      start();
+    };
 
-                            e.target.setPointerCapture(e.pointerId);
-                            drag(new THREE.Vector3().copy(e.point).sub(vec.copy(card.current.translation())));
-                        }}
-                    >
-                        <mesh geometry={nodes.card.geometry}>
-                            <meshPhysicalMaterial
-                                map={cardMap}
-                                map-anisotropy={16}
-                                clearcoat={isMobile || lowDetail ? 0 : 1}
-                                clearcoatRoughness={0.15}
-                                roughness={0.9}
-                                metalness={0.8}
-                            />
-                        </mesh>
-                        <mesh geometry={nodes.clip.geometry} material={materials.metal} material-roughness={0.3} renderOrder={2} />
-                        <mesh geometry={nodes.clamp.geometry} material={materials.metal} renderOrder={2} />
-                    </group>
-                </RigidBody>
-            </group>
-            {/* The straps render in world space (their vertex positions come
-                straight from body translations), so they live outside the
-                anchor group at identity transform. frustumCulled off because
-                positions stream in-place — the stale bounding sphere would
-                let the camera cull a mid-swing strap. Matte, high-roughness,
-                near-zero-metalness material is the woven-fabric read; the
-                Environment lightformers give the rounded edges their sheen. */}
-            <mesh geometry={strapGeoL} frustumCulled={false}>
-                <meshStandardMaterial color="#1a1a1a" roughness={0.88} metalness={0.04} side={THREE.DoubleSide} />
-            </mesh>
-            <mesh geometry={strapGeoR} frustumCulled={false}>
-                <meshStandardMaterial color="#1a1a1a" roughness={0.88} metalness={0.04} side={THREE.DoubleSide} />
-            </mesh>
-            {/* The clasp: a small polished-metal bead at the exact physics
-                point where both strands and the card's own joint meet. It's
-                what visually closes the V — both strap ends terminate inside
-                it, so there's no floating end or hard intersection at the
-                junction. Position follows the connector body every frame. */}
-            <mesh ref={connectorMesh} frustumCulled={false}>
-                <sphereGeometry args={[0.075, 20, 14]} />
-                <meshStandardMaterial color="#26262b" roughness={0.32} metalness={0.85} />
-            </mesh>
-        </>
-    );
-}
+    const loadPrintFonts = () => {
+      const { print, backImage } = settingsRef.current;
+      if (backImage || !print.isArabic || !document.fonts) return;
+      Promise.all([
+        document.fonts.load('700 92px "Thmanyah Display"', print.name),
+        document.fonts.load('600 48px "Thmanyah Sans"', print.roleLine1 + print.roleLine2)
+      ]).then(() => {
+        if (alive && settingsRef.current.print === print) paintFaces();
+      }).catch(() => {});
+    };
+    const frameView = () => {
+      const s = settingsRef.current;
+      const aspect = view.width / view.height;
+      let viewHeight = layout.height / clamp(s.size ?? (view.width <= 600 ? 0.34 : view.height < 520 ? 0.38 : 0.42), 0.15, 0.9);
+      const minimumWidth = layout.width / 0.72;
+      if (viewHeight * aspect < minimumWidth) viewHeight = minimumWidth / aspect;
+      const viewWidth = viewHeight * aspect;
+      camera.aspect = aspect;
+      camera.position.set(0, 0, viewHeight / 2 / Math.tan((FOV * Math.PI) / 360));
+      camera.lookAt(0, 0, 0);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      foilUniforms.foilKey.value.set(-2.5, 4, 6).normalize().transformDirection(camera.matrixWorldInverse);
+      foilUniforms.foilFill.value.set(3, -1, 4).normalize().transformDirection(camera.matrixWorldInverse);
+      foilUniforms.foilTop.value.set(0.5, 4.5, 8).normalize().transformDirection(camera.matrixWorldInverse);
+      const anchorX = ((ANCHORS[s.anchor === 'responsive' ? (view.width <= 600 ? 'center' : 'right') : s.anchor] ?? 0.5) - 0.5) * viewWidth;
+      const anchorY = viewHeight / 2 + 0.2;
+      const cardTop = viewHeight / 2 - viewHeight * mix(0.12, 0.42, clamp(s.strapLength, 0, 1));
+      const hangTop = cardTop + (layout.hangY - layout.height / 2);
+      sim.anchor.set(anchorX, anchorY, 0);
+      configureSimulation(sim, layout, anchorY - hangTop);
+      sim.nodes[0].copy(sim.anchor);
+      sim.previous[0].copy(sim.anchor);
+    };
+
+    const apply = () => {
+      const s = settingsRef.current;
+      const layoutKey = `${s.orientation}|${s.cornerRadius}`;
+      if (layoutKey !== applied.layoutKey) {
+        layout = cardLayout(s.orientation, s.cornerRadius);
+        const geometry = buildCardGeometry(layout);
+        bodyMesh.geometry.dispose();
+        frontMesh.geometry.dispose();
+        backMesh.geometry.dispose();
+        bodyMesh.geometry = geometry.body;
+        frontMesh.geometry = geometry.face;
+        backMesh.geometry = geometry.face.clone();
+        frontMesh.position.z = THICKNESS / 2 + BEVEL + 0.0006;
+        backMesh.rotation.y = Math.PI;
+        backMesh.position.z = -(THICKNESS / 2 + BEVEL + 0.0006);
+        ring.position.set(0, layout.ringY, 0);
+        applied.framingKey = '';
+      }
+      const framingKey = `${layoutKey}|${s.size}|${s.anchor}|${s.strapLength}|${view.width}|${view.height}`;
+      if (framingKey !== applied.framingKey) {
+        const oldX = sim.anchor.x;
+        const oldY = sim.anchor.y;
+        frameView();
+        if (placed) {
+          cancelGrab();
+          if (layoutKey !== applied.layoutKey) placeHanging(sim, layout, false, scratch);
+          else {
+            const dx = sim.anchor.x - oldX;
+            const dy = sim.anchor.y - oldY;
+            for (let i = 1; i <= JOINTS; i++) {
+              sim.nodes[i].x += dx;
+              sim.nodes[i].y += dy;
+            }
+            sim.body.position.x += dx;
+            sim.body.position.y += dy;
+          }
+          settled = s.reducedMotion;
+        }
+      }
+      const imageKey = `${s.frontImage}|${s.backImage}|${s.strapImage}`;
+      if (imageKey !== applied.imageKey) {
+        const token = ++imageToken;
+        Promise.all([
+          loadImage(imageCache, s.frontImage),
+          loadImage(imageCache, s.backImage),
+          loadImage(imageCache, s.strapImage)
+        ]).then(([front, back, strap]) => {
+          if (!alive || token !== imageToken) return;
+          images.front = front;
+          images.back = back;
+          images.strap = strap;
+          ready = !s.frontImage || Boolean(front);
+          paintFaces();
+          repaintStrap();
+          loadPrintFonts();
+        });
+      }
+      const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}`;
+      if (ready && (faceKey !== applied.faceKey || applied.print !== s.print)) {
+        paintFaces();
+        if (applied.print !== s.print) loadPrintFonts();
+      }
+      if (s.strapColor !== applied.strapColor) repaintStrap();
+
+      const finish = FINISHES[s.finish] || FINISHES.glossy;
+      const card = parseColor(s.cardColor, [1, 1, 1]);
+      [frontMaterial, backMaterial].forEach(material => {
+        material.roughness = finish.roughness;
+        material.metalness = finish.metalness;
+        material.clearcoat = finish.clearcoat;
+        material.clearcoatRoughness = finish.clearcoatRoughness;
+        material.anisotropy = finish.anisotropy;
+      });
+      foilUniforms.foilStrength.value = finish.foil;
+      foilUniforms.foilAspect.value = layout.height / layout.width;
+      edgeMaterial.color.setRGB(card[0] * 0.92, card[1] * 0.92, card[2] * 0.92, THREE.SRGBColorSpace);
+      edgeMaterial.roughness = Math.min(finish.roughness, 0.35);
+      edgeMaterial.metalness = finish.metalness;
+      edgeMaterial.clearcoat = 1;
+      edgeMaterial.clearcoatRoughness = 0.08;
+      const metalLook = METALS[s.metal] || METALS.silver;
+      metalMaterial.color.set(metalLook.color);
+      metalMaterial.roughness = metalLook.roughness;
+      strapScale = STRAP_WIDTH * clamp(s.strapWidth, 0.4, 2);
+      if (strapScale !== applied.strapScale) {
+        clampMesh.geometry.dispose();
+        clampMesh.geometry = buildClampGeometry(strapScale);
+      }
+
+
+      if (s.reducedMotion && applied.reducedMotion === false && placed) {
+        cancelGrab();
+        placeHanging(sim, layout, false, scratch);
+        settled = true;
+      }
+      applied = { layoutKey, framingKey, imageKey, faceKey, strapColor: s.strapColor, strapScale,
+        print: s.print, reducedMotion: s.reducedMotion };
+      if (drawable()) start();
+      else { stop(); cancelGrab(); }
+    };
+
+    const points = Array.from({ length: SAMPLES }, () => new THREE.Vector3());
+    const sides = Array.from({ length: SAMPLES }, () => new THREE.Vector3());
+    const bends = BAND_BEND.map(angle => [Math.cos(angle), Math.sin(angle)]);
+    const work = {
+      tangent: new THREE.Vector3(),
+      toCamera: new THREE.Vector3(),
+      basis: new THREE.Matrix4(),
+      up: new THREE.Vector3(),
+      across: new THREE.Vector3(),
+      facing: new THREE.Vector3(),
+      end: new THREE.Vector3()
+    };
+
+    const updateBand = () => {
+      const hang = sim.nodes[JOINTS];
+      const reach = EYELET_RADIUS + CLAMP_BODY + 0.05;
+      let guide = JOINTS - 1;
+      while (guide > 0 && sim.nodes[guide].distanceTo(hang) < reach * 1.1) guide--;
+      const axis = work.up.subVectors(sim.nodes[guide], hang);
+      if (axis.lengthSq() < 1e-8) axis.set(0, 1, 0).applyQuaternion(sim.body.quaternion);
+      axis.normalize();
+      mouth.copy(hang).addScaledVector(axis, reach);
+      tuck.copy(hang).addScaledVector(axis, EYELET_RADIUS + CLAMP_BODY * 0.35);
+      controls.length = 0;
+      for (let i = 0; i <= guide; i++) controls.push(sim.nodes[i]);
+      controls.push(mouth, tuck);
+      curve.updateArcLengths();
+      for (let i = 0; i < SAMPLES; i++) curve.getPointAt(i / (SAMPLES - 1), points[i]);
+      const length = curve.getLength();
+      const held = 1 - mouth.distanceTo(tuck) / Math.max(length, 0.001);
+      const position = bandGeometry.getAttribute('position');
+      const normal = bandGeometry.getAttribute('normal');
+      const uv = bandGeometry.getAttribute('uv');
+      const columns = BAND_COLUMNS.length;
+      const restLength = sim.rest * JOINTS;
+      const repeats = restLength / (strapScale * tileRatio);
+      const width = strapScale / Math.pow(Math.max(1, length / Math.max(restLength, 0.001)), 0.35);
+      const { tangent, toCamera, across, facing } = work;
+      for (let i = 0; i < SAMPLES; i++) {
+        tangent.subVectors(points[Math.min(SAMPLES - 1, i + 1)], points[Math.max(0, i - 1)]);
+        if (tangent.lengthSq() < 1e-12) tangent.set(0, -1, 0);
+        tangent.normalize();
+        toCamera.subVectors(camera.position, points[i]).normalize();
+        const side = sides[i].crossVectors(toCamera, tangent);
+        if (side.lengthSq() < 1e-10) side.copy(i > 0 ? sides[i - 1] : scratch.a.set(1, 0, 0));
+        side.normalize();
+        if (i > 0 && side.dot(sides[i - 1]) < 0) side.negate();
+        const angle = -sim.twist * Math.pow(Math.min(1, i / (SAMPLES - 1) / held), 1.3);
+        facing.crossVectors(tangent, side);
+        across.copy(side).multiplyScalar(Math.cos(angle)).addScaledVector(facing, Math.sin(angle));
+        facing.crossVectors(tangent, across);
+        const p = points[i];
+        const v = (1 - i / (SAMPLES - 1)) * repeats;
+        for (let c = 0; c < columns; c++) {
+          const k = i * columns + c;
+          const offset = (BAND_COLUMNS[c] - 0.5) * width;
+          const [bendCos, bendSin] = bends[c];
+          position.setXYZ(k, p.x + across.x * offset, p.y + across.y * offset, p.z + across.z * offset);
+          normal.setXYZ(
+            k,
+            facing.x * bendCos + across.x * bendSin,
+            facing.y * bendCos + across.y * bendSin,
+            facing.z * bendCos + across.z * bendSin
+          );
+          uv.setXY(k, BAND_COLUMNS[c], v);
+        }
+      }
+      work.end.copy(across);
+      position.needsUpdate = true;
+      normal.needsUpdate = true;
+      uv.needsUpdate = true;
+
+      across.copy(work.end).addScaledVector(axis, -work.end.dot(axis)).normalize();
+      facing.crossVectors(across, axis).normalize();
+      work.basis.makeBasis(across, axis, facing);
+      clampGroup.quaternion.setFromRotationMatrix(work.basis);
+      clampGroup.position.copy(hang);
+    };
+
+    const render = () => {
+      if (!environment) {
+        environment = buildEnvironment(renderer);
+        scene.environment = environment.texture;
+      }
+      cardGroup.position.copy(sim.body.position);
+      cardGroup.quaternion.copy(sim.body.quaternion);
+      updateBand();
+      renderer.render(scene, camera);
+      canvas.style.visibility = '';
+      container.dataset.rendered = 'true';
+    };
+
+    let cachedPhysics;
+    let physicsKey;
+    const physics = () => {
+      const s = settingsRef.current;
+      const wind = s.tier === 'high' && view.width >= 768 && time < 3 ? clamp(s.breeze, 0, 0.08) : 0;
+      const key = `${s.gravity}|${s.damping}|${s.elasticity}|${wind}`;
+      if (key === physicsKey) return cachedPhysics;
+      physicsKey = key;
+      const gravity = 40 * clamp(s.gravity, 0, 3);
+      const weight = Math.max(gravity, 20);
+      const springy = clamp(s.elasticity, 0, 1);
+      const settle = clamp(s.damping, 0, 1);
+      cachedPhysics = {
+        gravity,
+        hold: weight * mix(2.2, 5.5, springy),
+        stiffness: weight * 10 * JOINTS,
+        spring: weight * mix(0.1, 0.4, springy) * JOINTS,
+        bandDamping: weight * mix(0.3, 0.08, springy) * JOINTS,
+        linearDrag: 0.25 * Math.pow(16, settle),
+        angularDrag: 0.5 * Math.pow(12, settle),
+        air: 0.15,
+        broadside: 0.5,
+        spinAir: 0.03,
+        nodeDrag: 2,
+        nodeAir: 0.2,
+        twist: 30,
+        twistDamping: 3,
+        grip: 40,
+        gripDamping: 6,
+        breeze: wind
+      };
+      return cachedPhysics;
+    };
+
+    const tick = now => {
+      if (!drawable()) { stop(); return; }
+      const s = settingsRef.current;
+      const hz = view.width < 768 ? Math.min(s.physicsHz, 30) : s.physicsHz;
+      const elapsed = last ? (now - last) / 1000 : 1 / hz;
+      if (last && elapsed < 0.88 / hz) return;
+      last = now;
+      if (!placed) {
+        placeHanging(sim, layout, s.intro && !s.reducedMotion, scratch);
+        settled = s.reducedMotion;
+        placed = true;
+      }
+      if (!settled && !s.reducedMotion) {
+        const dt = Math.min(elapsed, 1 / 30);
+        time += dt;
+        const current = physics();
+        stepSimulation(sim, dt, current, time, s.tier === 'high' && view.width >= 768 ? MAX_STEP : 1 / 720, scratch);
+        const { body, nodes } = sim;
+        if (!Number.isFinite(body.position.lengthSq() + body.quaternion.lengthSq()) ||
+          nodes.some(node => !Number.isFinite(node.lengthSq()))) {
+          cancelGrab();
+          placeHanging(sim, layout, false, scratch);
+        }
+        settled = sim.calm > 1.2 && !sim.grab && current.breeze === 0;
+      }
+      render();
+      if (settled) stop();
+    };
+
+    const start = () => {
+      if (!unsubscribe && drawable()) unsubscribe = registerSharedFrame(tick);
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    const toPointer = event => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(pointer, camera);
+    };
+
+    const pickCard = () => {
+      cardGroup.updateMatrixWorld();
+      const hits = raycaster.intersectObjects([bodyMesh, frontMesh, backMesh], false);
+      return hits[0] || null;
+    };
+
+    const setCursor = value => {
+      if (value) interactionRoot.dataset.lanyardCursor = value;
+      else delete interactionRoot.dataset.lanyardCursor;
+    };
+
+    const flip = point => {
+      const body = sim.body;
+      const up = scratch.a.set(0, 1, 0).applyQuaternion(body.quaternion);
+      let direction = sim.turn > 0 ? -1 : 1;
+      if (sim.turn === 0) {
+        const away = scratch.c.subVectors(point, camera.position).normalize();
+        direction = scratch.b.subVectors(point, body.position).cross(away).dot(up) < 0 ? -1 : 1;
+      }
+      sim.turn = sim.turn === 0 ? Math.PI * direction : 0;
+      body.angular.addScaledVector(up, FLIP_SPIN * direction);
+    };
+
+    const onPointerDown = event => {
+      if (!drawable() || !placed || !settingsRef.current.interactive || settingsRef.current.reducedMotion ||
+        event.pointerType !== 'mouse' || event.button !== 0 || pointerId !== null ||
+        event.target.closest?.('a, button, input, [role="button"], nav')) return;
+      toPointer(event);
+      const hit = pickCard();
+      if (!hit) return;
+      sim.grab = {
+        local: hit.point.clone().sub(sim.body.position).applyQuaternion(sim.body.quaternion.clone().invert()),
+        rotation: sim.body.quaternion.clone(),
+        reach: hit.distance,
+        from: hit.point.clone(),
+        target: hit.point.clone()
+      };
+      press = { x: event.clientX, y: event.clientY, time: performance.now(), point: hit.point.clone() };
+      pointerId = event.pointerId;
+      settled = false;
+      sim.calm = 0;
+      canvas.setPointerCapture?.(event.pointerId);
+      setCursor('grabbing');
+      event.preventDefault();
+      start();
+    };
+
+    const onPointerMove = event => {
+      if (event.pointerType !== 'mouse' || !drawable() || !placed || !settingsRef.current.interactive || settingsRef.current.reducedMotion) return;
+      if (pointerId !== null && pointerId !== event.pointerId) return;
+      toPointer(event);
+      if (sim.grab) {
+        if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6) press = null;
+        raycaster.ray.at(sim.grab.reach, sim.grab.target);
+        start();
+        return;
+      }
+      if (event.pointerType === 'touch') return;
+      hovering = !!pickCard();
+      setCursor(hovering ? 'grab' : '');
+    };
+
+    const onPointerUp = event => {
+      if (pointerId !== event.pointerId) return;
+      pointerId = null;
+      sim.grab = null;
+      if (press && event.type === 'pointerup' && performance.now() - press.time < 450) flip(press.point);
+      press = null;
+      if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      setCursor(hovering && event.pointerType !== 'touch' ? 'grab' : '');
+      start();
+    };
+
+    const cancelGrab = () => {
+      const captured = pointerId;
+      pointerId = null;
+      sim.grab = null;
+      press = null;
+      if (captured !== null && canvas.hasPointerCapture?.(captured)) canvas.releasePointerCapture(captured);
+      setCursor('');
+    };
+    const interactionRoot = container.closest('.hero-section') || container;
+    interactionRoot.addEventListener('pointerdown', onPointerDown);
+    interactionRoot.addEventListener('pointermove', onPointerMove);
+    interactionRoot.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('lostpointercapture', onPointerUp);
+    const onLost = event => {
+      event.preventDefault();
+      lost = true;
+      stop();
+      cancelGrab();
+      canvas.style.visibility = 'hidden';
+      delete container.dataset.rendered;
+    };
+    const onRestored = () => {
+      lost = false;
+      environment?.dispose();
+      environment = undefined;
+      resize();
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
+
+    const resize = () => {
+      view.width = container.clientWidth;
+      view.height = container.clientHeight;
+      if (!view.width || !view.height || lost) { stop(); return; }
+      const dpr = Math.min(window.devicePixelRatio || 1, settingsRef.current.dpr,
+        view.width < 768 ? 1.5 : 2, Math.sqrt(2200000 / (view.width * view.height)));
+      if (dpr !== renderer.getPixelRatio()) renderer.setPixelRatio(dpr);
+      if (Math.floor(view.width * dpr) !== canvas.width || Math.floor(view.height * dpr) !== canvas.height) {
+        renderer.setSize(view.width, view.height, false);
+      }
+      apply();
+    };
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(container);
+    const onVisibility = () => {
+      if (document.hidden) { stop(); cancelGrab(); }
+      else start();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('resize', resize);
+    applyRef.current = resize;
+    resize();
+
+    return () => {
+      alive = false;
+      stop();
+      cancelGrab();
+      applyRef.current = null;
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      interactionRoot.removeEventListener('pointerdown', onPointerDown);
+      interactionRoot.removeEventListener('pointermove', onPointerMove);
+      interactionRoot.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('lostpointercapture', onPointerUp);
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
+      [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
+      [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(material => material.dispose());
+      [frontTexture, backTexture, strapTexture, grain, weave].forEach(texture => texture.dispose());
+      environment?.dispose();
+      delete container.dataset.rendered;
+      renderer.dispose();
+      renderer.forceContextLoss();
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    };
+  }, []);
+
+  return (
+    <div ref={containerRef} className={`lanyard lanyard-wrapper ${className}`.trim()} style={style}>
+      {frontImage && <div className="lanyard-still" aria-hidden="true">
+        <img src={frontImage} alt="" draggable={false} />
+      </div>}
+    </div>
+  );
+};
+
+export default Lanyard;

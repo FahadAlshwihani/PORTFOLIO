@@ -59,9 +59,7 @@ Only dependencies actually present in `package.json` and used in `src/` are list
 | Package | Role |
 | --- | --- |
 | `three` (0.184) | WebGL renderer, geometry, materials for the hero |
-| `@react-three/fiber` (9) | React renderer for Three.js (the `Silk` background and the `Lanyard`) |
-| `@react-three/drei` (10) | `useGLTF`, `useTexture`, `Environment`, `Lightformer` helpers |
-| `@react-three/rapier` (2) | Rapier physics bindings — rigid bodies and joints for the lanyard |
+| `@react-three/fiber` (9) | React renderer for Three.js (the `Silk` background) |
 
 ### Shaders / visual effects
 
@@ -120,13 +118,13 @@ The page is a single route (`/`) composed of stacked sections. In-section naviga
 
 The hero badge is the most involved 3D piece.
 
-**Rendering.** The card model (`src/assets/models/lanyard/card.glb`) is loaded with `useGLTF` and rendered by React Three Fiber inside a `<Canvas>`. A `meshPhysicalMaterial` gives it a clear-coat, glossy finish; a small `Environment` of `Lightformer` strips provides the reflections. The front face shows a photo; the back face shows the name and role, which are drawn to an offscreen `<canvas>` at runtime and composited into the model's texture atlas — so the badge text follows the site's language.
+**Rendering.** React Bits Lanyard uses Three.js directly for the beveled card, slot, graphite hardware, and dark woven strap. The front uses the original portrait. The translated name and roles are drawn directly onto the back texture. A static portrait covers loading and WebGL fallback.
 
-**Physics.** Each of the lanyard's two strands is a short chain of Rapier rigid bodies connected by rope joints, anchored at the top and meeting at a shared connector. The card hangs from that connector by a spherical joint, so it can yaw and pitch freely. Light idle torque keeps it gently alive after the initial drop.
+**Physics.** A four-segment constraint solver drives the stretchable band on the shared frame scheduler. Simulation stops when the card settles, offscreen, or when the tab is hidden.
 
-**Interaction.** On pointer-down the card becomes kinematic and follows the cursor (unprojected into world space); on release it returns to dynamic simulation and swings out its momentum. Pointer interaction is only wired up for fine (mouse) pointers.
+**Interaction.** Mouse dragging applies a grab constraint and releasing it lets the card swing. Clicking flips the badge. Touch gestures scroll the page.
 
-**The strap.** Rather than a flat camera-facing line, each strand is real extruded geometry with width and thickness. A cross-section is swept along the physics curve using parallel-transport frames, and torsion from the card's rotation winds down the strap and dissipates toward the anchor. The mesh topology is built once; every frame only rewrites vertex positions and normals in place — no per-frame allocation.
+**The strap.** A reusable mesh follows the physics curve. The card’s rotation twists the band, and a weave normal map gives it a fabric finish.
 
 **Backgrounds.** The hero sits over `Silk`, a flowing-gradient fragment shader rendered through React Three Fiber. The Skills / Contact / Footer block sits over `FaultyTerminal`, a heavier "digital rain" shader rendered with `ogl`. Both are decorative (`aria-hidden`) and both stop rendering when scrolled away.
 
@@ -148,7 +146,7 @@ The hero badge is the most involved 3D piece.
 
 Several visual components began as concepts from [React Bits](https://reactbits.dev) and were adapted and customized for this portfolio:
 
-- **`Lanyard`** — the physics rig, the woven-strap geometry, the runtime texture compositing, and the performance gating are bespoke; the flat-line rope of the original was replaced entirely.
+- **`Lanyard`** — React Bits’ direct Three.js renderer and constraint solver, adapted for the portfolio’s artwork and animation lifecycle.
 - **`Folder`** — generalized from a fixed 3-item layout to any number of "papers" positioned by a polar fan formula, with a controlled open state and real interactive children.
 - **`Silk`**, **`FaultyTerminal`** — shader backgrounds, extended with viewport gating, adaptive pixel budgets, and quality tiers.
 - **`LogoLoop`** — the scrolling technology marquee, rewired onto the shared RAF loop and per-instance viewport gating.
@@ -170,10 +168,10 @@ The site renders multiple WebGL canvases, several animation loops, and long scro
 **Pooled observers.** `useInViewport` and `useRevealObserver` keep one `IntersectionObserver` per distinct root margin / threshold and share it via a target-to-callback map, instead of creating one observer per component.
 
 **Viewport-aware canvases.**
-- Hero canvases switch to React Three Fiber `frameloop="demand"` when off-screen — the RAF loop stops, but the canvas can still be repainted on demand (see `ResumeRender`). They load eagerly so first paint is never blocked.
+- Silk uses React Three Fiber’s demand rendering when offscreen. Lanyard unsubscribes from the shared frame scheduler and resets its frame timestamp.
 - The closing-scene shader canvas is pinned to roughly one viewport with CSS `position: sticky` rather than spanning the full height of three stacked sections, and its fragment count is bounded by a per-tier pixel budget and adaptive DPR. It pauses when its region is off-screen.
 
-**Code splitting.** The `FaultyTerminal` shader (`ogl`) and the `ProjectModal` are lazy-loaded; the hero's Three.js / Rapier stack is deliberately eager.
+**Code splitting.** The `FaultyTerminal` shader (`ogl`) and the `ProjectModal` are lazy-loaded; the hero's Three.js components is deliberately eager.
 
 **React render cost.** Frequently updating trees are memoized (`Skills` marquee content, `Projects` derived lists, `StaggeredMenu`, the contact transcript). Pointer-driven effects write CSS custom properties directly to the DOM on a rAF instead of routing through React state.
 
@@ -237,7 +235,7 @@ src/
 ├── hooks/               Performance and lifecycle hooks (tiers, shared RAF, observer pooling, …)
 ├── i18n/                i18next setup and en / ar locale resources
 ├── styles/             Global reset, design tokens, shared section styles
-└── assets/             Thmanyah fonts, card.glb model, images, résumé PDF
+└── assets/             Thmanyah fonts, images, résumé PDF
 ```
 
 Configuration lives in `craco.config.js` (a `.glb` asset rule and one suppressed upstream warning). The `public/` folder holds the HTML template, favicons, PWA manifest, `sitemap.xml`, `robots.txt`, and an Apache `.htaccess`.
@@ -308,8 +306,7 @@ SEO and social metadata (canonical URL, Open Graph, Twitter card, PWA manifest, 
 This project is built on open-source work by others. Each remains the property of its authors and is used under its own license:
 
 - **[React](https://react.dev)** and **[React DOM](https://react.dev)**
-- **[Three.js](https://threejs.org)**, **[React Three Fiber](https://github.com/pmndrs/react-three-fiber)**, **[drei](https://github.com/pmndrs/drei)**
-- **[Rapier](https://rapier.rs)** and **[@react-three/rapier](https://github.com/pmndrs/react-three-rapier)**
+- **[Three.js](https://threejs.org)**, **[React Three Fiber](https://github.com/pmndrs/react-three-fiber)**
 - **[OGL](https://github.com/oframe/ogl)**
 - **[GSAP](https://gsap.com)**
 - **[i18next](https://www.i18next.com)** and **[react-i18next](https://react.i18next.com)**

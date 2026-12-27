@@ -45,10 +45,20 @@ export default function HeroSection() {
         </div>
         <div className="hero-lanyard">
           <Lanyard
-            position={[0, 0, 22]}
-            gravity={[0, -40, 0]}
             frontImage="/ME.jpeg"
             imageFit="cover"
+            orientation="portrait"
+            finish="matte"
+            cornerRadius={0.3}
+            cardColor="#ffffff"
+            strapColor="#1a1a1a"
+            strapLength={0.58}
+            strapWidth={0.46}
+            metal="graphite"
+            gravity={1}
+            damping={0.65}
+            elasticity={0.45}
+            breeze={0.06}
           />
         </div>
       </div>

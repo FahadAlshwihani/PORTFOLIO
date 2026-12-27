@@ -1,29 +1,61 @@
-/* shields the text side from canvas pointer capture — desktop only */
-.hero-text-shield {
+.hero-lanyard .lanyard-wrapper,
+.hero-lanyard .lanyard-canvas {
+  pointer-events: none !important;
+}
+
+.lanyard-canvas {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 45%;
-  z-index: 10;
-  pointer-events: all;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.lanyard-hit-zone {
+.lanyard-still {
+  --card-height: min(42cqh, 50.625cqw);
   position: absolute;
-  width: 160px;
-  height: 240px;
-  z-index: 10;
-  cursor: grab;
-  pointer-events: all;
-  background: transparent;
-  border-radius: 12px;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
+  inset-inline-start: 73%;
+  top: 29.4%;
+  width: calc(var(--card-height) * 1.6 / 2.25);
+  height: var(--card-height);
+  transform: translateX(-50%);
+  border-top: calc(var(--card-height) * .105) solid white;
+  border-radius: 8px;
+  box-sizing: border-box;
 }
 
-.lanyard-hit-zone:active {
-  cursor: grabbing;
+.lanyard-wrapper { container-type: size; }
+.lanyard-wrapper[data-rendered] .lanyard-still { visibility: hidden; }
+
+.lanyard-still::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(50% - 3px);
+  bottom: 100%;
+  width: 6px;
+  height: 100cqh;
+  background: #272729;
 }
 
+.lanyard-still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 0 0 8px 8px;
+}
+
+.hero-section[data-lanyard-cursor="grab"] { cursor: grab; }
+.hero-section[data-lanyard-cursor="grabbing"] { cursor: grabbing; }
+
+@media (max-height: 519px) {
+  .lanyard-still { --card-height: min(38cqh, 50.625cqw); }
+}
+
+@media (max-width: 600px) {
+  .lanyard-still {
+    --card-height: min(34cqh, 50.625cqw);
+    inset-inline-start: 50%;
+  }
+}
