@@ -31,6 +31,7 @@ describe('project media manifest', () => {
       type: 'video',
       src: '/assets/AARC.mp4',
       filename: 'AARC.mp4',
+      items: expect.arrayContaining([expect.objectContaining({ filename: '2-home.webp' })]),
       preview: expect.objectContaining({ src: '/assets/aarc-preview.webp', filename: 'preview.webp' }),
     });
   });

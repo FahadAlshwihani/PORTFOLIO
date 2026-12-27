@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { getProjectImageAlt } from './projectMedia';
-
-const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { getProjectMedia, getProjectImageAlt } from './projectMedia';
+import { projectPath, rememberProject, wrapProjectIndex } from './projectNavigation';
+import './Projects.css';
 
 const ArrowIcon = () => (
   <svg className="project-case-link-icon project-case-link-icon--arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -49,193 +50,24 @@ export const copyShareUrl = async (url) => {
   if (!copied) throw new Error('Unable to copy project share URL');
 };
 
-// The WebGL card and the HTML case study share one visual handoff. A native
-// preview layer starts at the exact focused-card rectangle reported by OGL,
-// travels to the real media frame, then yields to the video/gallery. The
-// carousel stays mounted underneath and its matching GPU card is hidden only
-// while this layer is covering it. Closing plays the same timeline backward.
-const CONTENT_SELECTOR = '.project-case-header, .project-case-info, .project-case-media-block, .project-case-section';
-
-const ProjectExpandedView = ({
-  project,
-  media,
-  originRect,
-  reducedMotion,
-  onHandoffReady,
-  onCloseStart,
-  onClosed,
-  t,
-}) => {
-  const stageRef = useRef(null);
-  const surfaceRef = useRef(null);
-  const scrollRef = useRef(null);
-  const previewRef = useRef(null);
-  const mediaFrameRef = useRef(null);
-  const closeBtnRef = useRef(null);
-  const closingRef = useRef(false);
-  const tlRef = useRef(null);
-  const onClosedRef = useRef(onClosed);
-  const onCloseStartRef = useRef(onCloseStart);
-  const onHandoffReadyRef = useRef(onHandoffReady);
+export function ProjectCaseContent({ project, media, t, back, previous, next }) {
   const videoRef = useRef(null);
   const shareFeedbackTimerRef = useRef(null);
-  onClosedRef.current = onClosed;
-  onCloseStartRef.current = onCloseStart;
-  onHandoffReadyRef.current = onHandoffReady;
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [shareStatus, setShareStatus] = useState('');
-  const gallery = media.type === 'images' ? media.items : [];
-  const gallerySignature = gallery.map((image) => `${image.filename}:${image.src}`).join('|');
-
+  const [videoError, setVideoError] = useState(false);
+  const gallery = media.items || [];
   useEffect(() => {
-    setActiveImageIndex(0);
-    setShareStatus('');
-  }, [project.slug, gallerySignature]);
-
-  useEffect(() => () => {
-    window.clearTimeout(shareFeedbackTimerRef.current);
     const video = videoRef.current;
-    if (!video) return;
-    video.pause();
-    try {
-      video.currentTime = 0;
-    } catch {
-      // Metadata may not have loaded before a very fast close.
-    }
-  }, [project.slug, media.type, media.src]);
-
-  // Lock page scrolling without letting the disappearing browser scrollbar
-  // widen the carousel underneath the shared-element handoff. Logical
-  // padding keeps the compensation correct in both LTR and RTL.
-  useLayoutEffect(() => {
-    const body = document.body;
-    const previousOverflow = body.style.overflow;
-    const previousPaddingInlineEnd = body.style.paddingInlineEnd;
-    const scrollbarWidth = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
-    body.style.overflow = 'hidden';
-    if (scrollbarWidth) body.style.paddingInlineEnd = `${scrollbarWidth}px`;
+    if (video && !video.getAttribute('src')) video.setAttribute('src', media.src);
     return () => {
-      body.style.overflow = previousOverflow;
-      body.style.paddingInlineEnd = previousPaddingInlineEnd;
-    };
-  }, []);
-
-  // Closing mirrors opening exactly because it IS the same timeline, played
-  // backward — the container-transform, the content stagger, and the
-  // buttons-last gap all reverse in lockstep with no separately hand-tuned
-  // close animation to keep in sync.
-  const requestClose = useCallback(() => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    const video = videoRef.current;
-    if (video) {
+      window.clearTimeout(shareFeedbackTimerRef.current);
+      if (!video) return;
       video.pause();
-      try {
-        video.currentTime = 0;
-      } catch {
-        // A source that has not loaded metadata cannot be seeked yet.
-      }
-    }
-
-    if (reducedMotion || !tlRef.current) {
-      onCloseStartRef.current?.();
-      onClosedRef.current();
-      return;
-    }
-    onCloseStartRef.current?.();
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-    tlRef.current.reverse();
-  }, [reducedMotion]);
-
-  useLayoutEffect(() => {
-    const stage = stageRef.current;
-    const surface = surfaceRef.current;
-    const preview = previewRef.current;
-    const mediaFrame = mediaFrameRef.current;
-    if (!stage || !surface || !preview || !mediaFrame) return undefined;
-
-    if (reducedMotion || !originRect) {
-      gsap.set([stage, surface], { opacity: 1 });
-      gsap.set(preview, { opacity: 0 });
-      onHandoffReadyRef.current?.();
-      closeBtnRef.current?.focus();
-      return undefined;
-    }
-
-    const contentBlocks = Array.from(surface.querySelectorAll(CONTENT_SELECTOR));
-    const buttonsBlock = contentBlocks.length ? contentBlocks[contentBlocks.length - 1] : null;
-    const bodyBlocks = buttonsBlock ? contentBlocks.slice(0, -1) : contentBlocks;
-
-    const ctx = gsap.context(() => {
-      const finalRect = mediaFrame.getBoundingClientRect();
-      const dx = (originRect.left + originRect.width / 2) - (finalRect.left + finalRect.width / 2);
-      const dy = (originRect.top + originRect.height / 2) - (finalRect.top + finalRect.height / 2);
-      const scale = Math.max(originRect.width / finalRect.width, 0.05);
-
-      gsap.set(stage, { opacity: 1 });
-      gsap.set(surface, { opacity: 0 });
-      gsap.set(preview, {
-        left: finalRect.left,
-        top: finalRect.top,
-        width: finalRect.width,
-        height: finalRect.height,
-        x: dx,
-        y: dy,
-        scale,
-        opacity: 1,
-      });
-      if (bodyBlocks.length) gsap.set(bodyBlocks, { opacity: 0, y: 14 });
-      if (buttonsBlock) gsap.set(buttonsBlock, { opacity: 0, y: 10 });
-
-      onHandoffReadyRef.current?.();
-
-      const tl = gsap.timeline({
-        paused: true,
-        onComplete: () => closeBtnRef.current?.focus(),
-        onReverseComplete: () => onClosedRef.current(),
-      });
-      tl.to(surface, { opacity: 1, duration: 0.28, ease: 'power2.out' }, 0);
-      tl.to(preview, { x: 0, y: 0, scale: 1, duration: 0.62, ease: 'power4.inOut' }, 0);
-      if (bodyBlocks.length) {
-        tl.to(bodyBlocks, { opacity: 1, y: 0, duration: 0.38, ease: 'power3.out', stagger: 0.035 }, 0.24);
-      }
-      tl.to(preview, { opacity: 0, duration: 0.16, ease: 'power1.out' }, 0.54);
-      if (buttonsBlock) tl.to(buttonsBlock, { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out' }, 0.48);
-
-      tlRef.current = tl;
-      tl.play(0);
-    }, stage);
-
-    return () => {
-      ctx.revert();
-      tlRef.current = null;
+      video.removeAttribute('src');
+      video.load();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        requestClose();
-        return;
-      }
-      if (e.key !== 'Tab' || !surfaceRef.current) return;
-      const focusables = surfaceRef.current.querySelectorAll(FOCUSABLE_SELECTOR);
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [requestClose]);
+  }, [media.src]);
 
   const architecture = project.architecture || {};
   const architectureRows = [
@@ -265,7 +97,7 @@ const ProjectExpandedView = ({
   const handleShare = async () => {
     const shareUrl = new URL(window.location.href);
     shareUrl.search = '';
-    shareUrl.hash = 'projects';
+    shareUrl.hash = '';
     const payload = {
       title: project.title,
       text: t('projects.shareVideoText', { title: project.title }),
@@ -294,63 +126,19 @@ const ProjectExpandedView = ({
     shareFeedbackTimerRef.current = window.setTimeout(() => setShareStatus(''), 2400);
   };
 
-  const transitionPreview = media.type === 'video' ? media.preview?.src : activeImage?.src;
-
   return (
-    <div className="project-expanded-stage" ref={stageRef}>
-      <div className="project-expanded-preview" ref={previewRef} aria-hidden="true">
-        {transitionPreview && <img src={transitionPreview} alt="" />}
-      </div>
-      <div
-        className="project-expanded-surface"
-        ref={surfaceRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="project-expanded-title"
-      >
-        {/* Decorative only — the project name tiled at ~2% opacity, giving
-            the case file a faint printed-paper depth without distracting
-            from the content in front of it. */}
-        <div className="project-expanded-watermark" aria-hidden="true">
-          {Array.from({ length: 24 }).map((_, i) => (
-            <span key={i}>{project.title}</span>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          className="project-expanded-close"
-          onClick={requestClose}
-          ref={closeBtnRef}
-          aria-label={t('projects.closeModal')}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path d="M5 5 L19 19 M19 5 L5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
-
-        <div className="project-expanded-scroll" ref={scrollRef}>
-          <div className="project-case">
+    <main className="project-case-page">
+      <article className="project-case">
+        {back}
             <header className="project-case-header">
-              <h3 id="project-expanded-title" className="project-case-title">{project.title}</h3>
+              <h1 id="project-case-title" className="project-case-title" tabIndex={-1}>{project.title}</h1>
               {project.subtitle && <p className="project-case-subtitle">{project.subtitle}</p>}
               {project.badge && <span className="project-case-badge">{project.badge}</span>}
             </header>
 
-            {infoRows.length > 0 && (
-              <div className="project-case-info">
-                {infoRows.map((row) => (
-                  <div className="project-case-info-item" key={row.key}>
-                    <span className="project-case-info-label">{row.label}</span>
-                    <span className="project-case-info-value">{row.value}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
             {media.type === 'video' && (
               <div className="project-case-media-block">
-                <div ref={mediaFrameRef} className="project-case-media project-case-media--video">
+                <div className="project-case-media project-case-media--video">
                   <video
                     ref={videoRef}
                     src={media.src}
@@ -358,12 +146,16 @@ const ProjectExpandedView = ({
                     controls
                     playsInline
                     preload="metadata"
+                    onError={() => setVideoError(true)}
                     dir="ltr"
                     aria-label={t('projects.videoAria', { title: project.title })}
                   >
                     {t('projects.videoUnsupported')}
                   </video>
                 </div>
+                {videoError && <p className="project-case-video-error" role="status">
+                  {t('projects.videoError')} <a href={media.src}>{t('projects.openVideo')}</a>
+                </p>}
                 <div className="project-case-media-actions">
                   <button
                     type="button"
@@ -383,15 +175,26 @@ const ProjectExpandedView = ({
 
             {media.type === 'images' && activeImage && (
               <div className="project-case-media-block">
-                <div ref={mediaFrameRef} className="project-case-media project-case-media--images">
+                <div className="project-case-media project-case-media--images">
                   <img src={activeImage.src} alt={activeImageAlt} decoding="async" />
                 </div>
               </div>
             )}
 
+            {infoRows.length > 0 && (
+              <div className="project-case-info">
+                {infoRows.map((row) => (
+                  <div className="project-case-info-item" key={row.key}>
+                    <span className="project-case-info-label">{row.label}</span>
+                    <span className="project-case-info-value">{row.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {overviewSegments.length > 0 && (
               <section className="project-case-section">
-                <h4 className="project-case-heading">{t('projects.overviewLabel')}</h4>
+                <h2 className="project-case-heading">{t('projects.overviewLabel')}</h2>
                 <p className="project-case-overview">
                   {overviewSegments.map((seg, i) => (
                     <span key={i} className={seg.h ? 'project-case-highlight' : undefined}>{seg.t}</span>
@@ -402,7 +205,7 @@ const ProjectExpandedView = ({
 
             {architectureRows.length > 0 && (
               <section className="project-case-section">
-                <h4 className="project-case-heading">{t('projects.architectureLabel')}</h4>
+                <h2 className="project-case-heading">{t('projects.architectureLabel')}</h2>
                 <div className="project-case-architecture">
                   {architectureRows.map((row) => (
                     <div className="project-case-architecture-item" key={row.key}>
@@ -416,7 +219,7 @@ const ProjectExpandedView = ({
 
             {project.highlights?.length > 0 && (
               <section className="project-case-section">
-                <h4 className="project-case-heading">{t('projects.highlightsLabel')}</h4>
+                <h2 className="project-case-heading">{t('projects.highlightsLabel')}</h2>
                 <ul className="project-case-checklist">
                   {project.highlights.map((item, i) => <li key={i}>{item}</li>)}
                 </ul>
@@ -425,7 +228,7 @@ const ProjectExpandedView = ({
 
             {project.challenges?.length > 0 && (
               <section className="project-case-section">
-                <h4 className="project-case-heading">{t('projects.challengesLabel')}</h4>
+                <h2 className="project-case-heading">{t('projects.challengesLabel')}</h2>
                 <ul className="project-case-list">
                   {project.challenges.map((item, i) => <li key={i}>{item}</li>)}
                 </ul>
@@ -434,7 +237,7 @@ const ProjectExpandedView = ({
 
             {project.solutions?.length > 0 && (
               <section className="project-case-section">
-                <h4 className="project-case-heading">{t('projects.solutionsLabel')}</h4>
+                <h2 className="project-case-heading">{t('projects.solutionsLabel')}</h2>
                 <ul className="project-case-list">
                   {project.solutions.map((item, i) => <li key={i}>{item}</li>)}
                 </ul>
@@ -443,7 +246,7 @@ const ProjectExpandedView = ({
 
             {project.tags?.length > 0 && (
               <section className="project-case-section">
-                <h4 className="project-case-heading">{t('projects.technologiesLabel')}</h4>
+                <h2 className="project-case-heading">{t('projects.technologiesLabel')}</h2>
                 <div className="project-case-tech-grid">
                   {project.tags.map((tag, i) => (
                     <span className="project-case-chip" key={i}>{tag}</span>
@@ -452,9 +255,14 @@ const ProjectExpandedView = ({
               </section>
             )}
 
-            {media.type === 'images' && gallery.length > 1 && (
+            {gallery.length > 0 && (media.type === 'video' || gallery.length > 1) && (
               <section className="project-case-section">
-                <h4 className="project-case-heading">{t('projects.galleryLabel')}</h4>
+                <h2 className="project-case-heading">{t('projects.galleryLabel')}</h2>
+                {media.type === 'video' && activeImage && (
+                  <div className="project-case-media project-case-media--images">
+                    <img src={activeImage.src} alt={activeImageAlt} loading="lazy" decoding="async" />
+                  </div>
+                )}
                 <div className="project-case-thumbs">
                   {gallery.map((image, i) => (
                     <button
@@ -473,7 +281,7 @@ const ProjectExpandedView = ({
             )}
 
             <section className="project-case-section">
-              <h4 className="project-case-heading">{t('projects.linksLabel')}</h4>
+              <h2 className="project-case-heading">{t('projects.linksLabel')}</h2>
               <div className="project-case-link-list">
                 <a
                   className="project-case-link"
@@ -502,11 +310,43 @@ const ProjectExpandedView = ({
                 )}
               </div>
             </section>
-          </div>
-        </div>
-      </div>
-    </div>
+        <nav className="project-case-pagination" aria-label={t('projects.carouselLabel')}>
+          {previous}
+          {next}
+        </nav>
+      </article>
+    </main>
   );
-};
+}
 
-export default ProjectExpandedView;
+export default function ProjectCasePage() {
+  const { slug } = useParams();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const projects = t('projects.items', { returnObjects: true });
+  const index = projects.findIndex(project => project.slug === slug);
+  const project = projects[index];
+
+  useLayoutEffect(() => {
+    if (index < 0) return;
+    rememberProject(slug);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.getElementById('project-case-title')?.focus({ preventScroll: true });
+  }, [slug, index]);
+
+  if (!project) return <Navigate to="/#projects" replace />;
+  const previous = projects[wrapProjectIndex(index - 1, projects.length)];
+  const next = projects[wrapProjectIndex(index + 1, projects.length)];
+  const showcaseDepth = location.state?.showcaseDepth;
+  const link = (item, label) => <Link to={projectPath(item.slug)} state={showcaseDepth ? { showcaseDepth: showcaseDepth + 1 } : undefined}>
+    <span>{t(label)}</span><strong>{item.title}</strong>
+  </Link>;
+
+  return <ProjectCaseContent key={slug} project={project} media={getProjectMedia(slug)} t={t}
+    back={showcaseDepth
+      ? <button className="project-case-back" type="button" onClick={() => navigate(-showcaseDepth)}>{t('projects.backToProjects')}</button>
+      : <Link className="project-case-back" to="/#projects" state={{ project: slug }}>{t('projects.backToProjects')}</Link>}
+    previous={link(previous, 'projects.previousProject')}
+    next={link(next, 'projects.nextProject')} />;
+}

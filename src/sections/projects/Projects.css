@@ -1,111 +1,3 @@
-/* ============================================================
-   IN-PLACE PROJECT CASE STUDY
-   A viewport-filling continuation of the selected carousel card.
-   There is no backdrop or detached modal panel: the preview itself
-   travels from the WebGL card into the real HTML media frame.
-   ============================================================ */
-
-.project-expanded-stage {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  opacity: 0;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.project-expanded-surface {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: #0a0a0d;
-  overflow: hidden;
-  opacity: 0;
-}
-
-.project-expanded-preview {
-  position: fixed;
-  z-index: 3;
-  overflow: hidden;
-  border-radius: 12px;
-  transform-origin: center;
-  pointer-events: none;
-  background: #000;
-}
-
-.project-expanded-preview img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* Decorative tiled watermark — the project name repeated at ~2%
-   opacity, giving the page a faint printed-paper depth. Rotated
-   slightly like a stamp; scaled up so it still covers the corners
-   once rotated. */
-.project-expanded-watermark {
-  position: absolute;
-  inset: -20%;
-  z-index: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 2.5rem 3.5rem;
-  padding: 2rem;
-  transform: rotate(-8deg);
-  overflow: hidden;
-  pointer-events: none;
-  opacity: .02;
-}
-
-.project-expanded-watermark span {
-  font-family: var(--font-mono);
-  font-size: 1.6rem;
-  font-weight: 700;
-  white-space: nowrap;
-  color: #fff;
-}
-
-.project-expanded-close {
-  all: unset;
-  box-sizing: border-box;
-  position: absolute;
-  top: max(1rem, env(safe-area-inset-top));
-  inset-inline-end: max(1rem, env(safe-area-inset-right));
-  z-index: 5;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, .72);
-  background: rgba(10, 10, 13, .82);
-  border-radius: 50%;
-  cursor: pointer;
-  transition: color .2s ease;
-}
-
-.project-expanded-close:hover {
-  color: #fff;
-}
-
-.project-expanded-close:focus-visible {
-  outline: 2px solid #5227FF;
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.project-expanded-scroll {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-
 .project-case {
   width: min(100%, 76rem);
   min-width: 0;
@@ -210,7 +102,7 @@
 }
 
 .project-case-media--images img {
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .project-case-media--video {
@@ -510,156 +402,123 @@ a.project-case-link:focus-visible {
   }
 }
 
-/* ============================================================
-   FLEX CAROUSEL PROJECT BROWSER
-   The WebGL surface is deliberately isolated from the modal and heading:
-   it stays mounted while case studies open and never becomes a giant
-   composited ancestor for the rest of the section.
-   ============================================================ */
-
-.projects-section {
-  position: relative;
-  min-width: 0;
-  background: #000;
-  overflow: clip;
-}
-
-.projects-inner {
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  padding-block: clamp(6rem, 10vw, 9rem);
-  box-sizing: border-box;
-}
-
-.projects-content-boundary {
-  width: min(var(--page-content-width, 92vw), 100%);
-  max-width: 100%;
-  margin-inline: auto;
-  padding-inline: var(--page-content-gutter, clamp(1rem, 4vw, 5rem));
-  box-sizing: border-box;
-}
-
-.projects-heading {
-  position: relative;
-  z-index: 2;
-}
-
-.projects-eyebrow {
-  margin: 0 auto 1rem;
-  color: rgba(255, 255, 255, .5);
-  font-family: var(--font-heading);
-  font-size: .8rem;
-  font-weight: 600;
-  letter-spacing: .18em;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.projects-title {
-  margin: 0 auto .75rem;
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: clamp(1.8rem, 1rem + 2.4vw, 2.8rem);
-  font-weight: 500;
-  letter-spacing: -.01em;
-  text-align: center;
-}
-
-.projects-subtitle {
-  color: rgba(255, 255, 255, .6);
-  font-family: var(--font-editorial);
-  font-size: clamp(1rem, .85rem + .3vw, 1.15rem);
-  line-height: 1.7;
-  text-align: center;
-}
-
-.projects-heading > .reveal {
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-  filter: none;
-  transition-property: opacity, transform;
-}
-
-.projects-subtitle.projects-subtitle {
-  width: auto;
-  max-width: 52ch;
-  margin-inline: auto;
-  margin-bottom: clamp(1.25rem, 2vw, 2.5rem);
-}
-
-.projects-carousel-shell {
-  --projects-carousel-stage-height: clamp(29rem, 45vw, 42rem);
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  min-height: var(--projects-carousel-stage-height);
-  overflow: visible;
+.project-case-page { background: #0c0a12; min-block-size: 100svh; color: white; }
+.project-case { padding-block-start: max(6rem, calc(env(safe-area-inset-top) + 5rem)); }
+.project-case-header { padding: 0; }
+.project-case-title { font-size: clamp(2.9rem, 8vw, 7rem); line-height: 1.1; letter-spacing: normal; overflow-wrap: anywhere; }
+.project-case-title:focus { outline: none; }
+.project-case-subtitle { color: #c9c4d4; }
+.project-case-back, .project-case-pagination a {
+  color: #e1d9ff;
+  text-decoration: none;
   background: transparent;
-  contain: layout;
+  border: 0;
+  border-block-end: 1px solid #665a80;
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+  padding: .55rem 0;
 }
-
-.projects-carousel-shell .flex-carousel {
-  height: calc(var(--projects-carousel-stage-height) + var(--flex-carousel-render-gutter-top, 0px) + var(--flex-carousel-render-gutter-bottom, 0px));
+.project-case-back { align-self: flex-start; }
+.project-case-pagination {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  border-block-start: 1px solid #332e40;
+  padding-block-start: 1rem;
 }
-
-.projects-carousel-skeleton {
-  position: absolute;
-  inset: 25% 20%;
-  border-radius: 12px;
-  background: linear-gradient(110deg, rgba(82,39,255,.08), rgba(255,255,255,.06), rgba(82,39,255,.08));
-  background-size: 220% 100%;
-  animation: projects-carousel-loading 1.3s linear infinite;
+.project-case-pagination a { display: grid; gap: .4rem; align-content: start; }
+.project-case-pagination a:last-child { text-align: end; }
+.project-case-pagination span { color: #b8aecb; font-size: .82rem; }
+.project-case-video-error { color: #ffd7ce; }
+.project-case-video-error a { color: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .project-case-header { animation: case-enter .38s ease-out both; }
 }
+@keyframes case-enter { from { opacity: 0; transform: translateY(10px); } }
 
-.projects-carousel-hint {
-  margin: .9rem auto 0;
-  color: rgba(255, 255, 255, .38);
-  font-family: var(--font-heading);
-  font-size: .72rem;
-  line-height: 1.5;
-  letter-spacing: .04em;
+.projects-section { width: 100%; min-width: 0; color: white; }
+.liquid-showcase {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: var(--slide-bg);
+  min-block-size: max(100svh, 34rem);
+  touch-action: pan-y pinch-zoom;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: max(5rem, calc(env(safe-area-inset-top) + 4rem))
+    max(clamp(1rem, 5vw, 6rem), env(safe-area-inset-right), env(safe-area-inset-left))
+    max(1.4rem, calc(env(safe-area-inset-bottom) + .75rem));
+}
+.liquid-showcase:focus-visible { outline: 2px solid #d6c9ff; outline-offset: -4px; }
+.liquid-project-title, .liquid-artwork, .liquid-showcase-canvas { position: absolute; pointer-events: none; }
+.liquid-project-title {
+  z-index: -2;
+  inset-inline: 4%;
+  top: 28%;
+  transform: translateY(-50%);
+  color: var(--slide-ink);
   text-align: center;
+  font: 700 min(14.4vw, 24svh, 200px)/1 var(--font-display);
+  text-wrap: balance;
+  margin: 0;
 }
-
-@keyframes projects-carousel-loading {
-  to { background-position: -220% 0; }
+.liquid-artwork {
+  z-index: -1;
+  width: min(82vw, 114svh);
+  aspect-ratio: 1;
+  object-fit: contain;
+  left: 50%;
+  top: 59%;
+  transform: translate(-50%, -50%) scale(var(--art-scale));
 }
-
-@media (max-width: 900px) {
-  .projects-inner {
-    width: 100%;
-  }
-
-  .projects-content-boundary {
-    padding-inline: clamp(1rem, 4vw, 2.5rem);
-  }
-
-  .projects-carousel-shell {
-    --projects-carousel-stage-height: clamp(27rem, 68vw, 34rem);
-  }
+.liquid-showcase-canvas { inset: 0; width: 100%; height: 100%; }
+.liquid-showcase-canvas:not([hidden]) { z-index: 0; }
+.showcase-heading, .showcase-bottom {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.75rem;
 }
-
-@media (max-width: 640px) {
-  .projects-inner {
-    padding-block: 5.5rem;
-  }
-
-  .projects-content-boundary {
-    padding-inline: 1rem;
-  }
-
-  .projects-carousel-shell {
-    --projects-carousel-stage-height: clamp(24rem, 112vw, 29rem);
-    margin-inline: 0;
-  }
-
-  .projects-carousel-hint {
-    max-width: 30ch;
-  }
+.showcase-heading { grid-row: 1; align-items: start; }
+.showcase-heading h2 { margin: .2rem 0 0; font: 600 clamp(1.35rem, 2.5vw, 2.25rem)/1.15 var(--font-heading); }
+.showcase-heading p { margin: 0; }
+.showcase-heading div > p { color: var(--slide-ink); font-size: .77rem; }
+.showcase-introduction, .showcase-summary { max-inline-size: 41ch; font: clamp(.86rem, 1.2vw, 1.05rem)/1.5 var(--font-heading); color: #ebe7ef; }
+.showcase-introduction { text-align: end; }
+.showcase-bottom { grid-row: 3; border-block-start: 1px solid #ffffff4d; padding-block-start: .85rem; }
+.showcase-summary { margin: 0; }
+.showcase-controls { display: flex; gap: .45rem; align-items: center; white-space: nowrap; }
+.showcase-count { font-variant-numeric: tabular-nums; font-family: var(--font-heading); }
+.showcase-explore, .showcase-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 44px;
+  padding: .6rem .9rem;
+  border: 1px solid #ffffff70;
+  color: white;
+  background: #100d1799;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .projects-carousel-skeleton { animation: none; }
+.showcase-controls button { min-width: 44px; padding-inline: .5rem; }
+.showcase-explore:hover, .showcase-controls button:hover { background: #120c1d; border-color: var(--slide-ink); }
+.showcase-explore:focus-visible, .showcase-controls button:focus-visible, .project-case-back:focus-visible,
+.project-case-pagination a:focus-visible { outline: 2px solid #d6c9ff; outline-offset: 3px; }
+:dir(rtl) .showcase-controls button span, :dir(rtl) .showcase-direction { transform: scaleX(-1); }
+@media (max-width: 700px) {
+  .liquid-project-title { top: 38%; }
+  .liquid-artwork { width: min(104vw, 114svh); top: 55%; }
+  .showcase-heading { display: grid; gap: .5rem; }
+  .showcase-introduction { text-align: start; }
+  .showcase-bottom { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem .4rem; }
+  .showcase-summary { grid-column: 1 / -1; }
+  .showcase-explore { justify-self: start; padding-inline: .55rem; }
+  .showcase-controls { gap: .25rem; }
 }

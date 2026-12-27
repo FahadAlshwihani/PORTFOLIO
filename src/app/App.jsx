@@ -1,10 +1,12 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Routes, Route } from "react-router-dom";
 import SiteLayout from "../layout/SiteLayout";
 import Homepage from "./Homepage";
 import { PerformanceTierProvider } from "../hooks/usePerformanceTier";
+
+const ProjectCasePage = lazy(() => import("../sections/projects/ProjectCasePage"));
 
 export default function App() {
   const { i18n } = useTranslation();
@@ -31,6 +33,7 @@ export default function App() {
       <SiteLayout>
         <Routes>
           <Route path="/" element={<Homepage />} />
+          <Route path="/projects/:slug" element={<Suspense fallback={null}><ProjectCasePage /></Suspense>} />
           <Route path="*" element={<Homepage />} />
         </Routes>
       </SiteLayout>

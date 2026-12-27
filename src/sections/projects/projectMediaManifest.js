@@ -69,6 +69,7 @@ export const createProjectMediaManifest = (context) => {
         type: 'video',
         src: videos[0].src,
         filename: videos[0].filename,
+        items: Object.freeze(galleryImages),
         preview,
       });
     } else if (galleryImages.length > 0 || preview) {

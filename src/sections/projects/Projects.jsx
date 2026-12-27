@@ -1,128 +1,53 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import Reveal from '../../components/ui/Reveal/Reveal';
-import useReducedMotion from '../../hooks/useReducedMotion';
-import { getProjectMedia, getProjectPreview } from './projectMedia';
+import { Link, useLocation } from 'react-router-dom';
+import { getProjectPreview } from './projectMedia';
+import { presentProject } from './projectPresentation';
+import { projectPath, rememberProject, selectedProjectIndex, rememberShowcaseScroll } from './projectNavigation';
+import LiquidDrag from './LiquidDrag';
 import './Projects.css';
 
-const FlexCarousel = lazy(() => import('./FlexCarousel'));
-const ProjectExpandedView = lazy(() => import('./ProjectExpandedView'));
-
-const Projects = () => {
+export default function Projects({ initialSlug }) {
   const { t, i18n } = useTranslation();
-  const reducedMotion = useReducedMotion();
-  const direction = i18n.dir();
-  const sectionRef = useRef(null);
-  const carouselRef = useRef(null);
-  const originRectRef = useRef(null);
-  const [carouselReady, setCarouselReady] = useState(false);
-  const [selectedProject, setSelectedProject] = useState(null);
-
-  const projects = useMemo(
-    () => t('projects.items', { returnObjects: true }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, i18n.language]
-  );
-
-  const carouselItems = useMemo(() => projects.map((project) => {
-    const preview = getProjectPreview(project.slug);
-    return {
-      src: preview?.src || '',
-      alt: t('projects.previewAlt', { title: project.title }),
-      title: project.title,
-      slug: project.slug,
-      projectIndex: projects.indexOf(project),
-    };
-  }).filter((item) => item.src), [projects, t]);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section || carouselReady) return undefined;
-    if (typeof IntersectionObserver === 'undefined') {
-      setCarouselReady(true);
-      return undefined;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      setCarouselReady(true);
-      observer.disconnect();
-    }, { rootMargin: '700px 0px' });
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, [carouselReady]);
-
-  const openProject = useCallback((index, originRect) => {
-    originRectRef.current = originRect;
-    setSelectedProject(index);
-  }, []);
-
-  const finishClosingProject = useCallback(() => {
-    setSelectedProject(null);
-    carouselRef.current?.closeFocus();
-    window.requestAnimationFrame(() => carouselRef.current?.focus());
-  }, []);
-
-  const showCarouselCard = useCallback(() => carouselRef.current?.setDetailOpen(false), []);
-  const hideCarouselCard = useCallback(() => carouselRef.current?.setDetailOpen(true), []);
-
-  const activeProject = selectedProject === null ? null : projects[selectedProject];
+  const location = useLocation();
+  const projects = useMemo(() => t('projects.items', { returnObjects: true }), [t]);
+  const [index, setIndex] = useState(() => selectedProjectIndex(projects, initialSlug || location.state?.project));
+  const language = i18n.resolvedLanguage || i18n.language;
+  const number = useMemo(() => new Intl.NumberFormat(language, { minimumIntegerDigits: 2 }), [language]);
+  const slides = useMemo(() => projects.map(project => presentProject(project, getProjectPreview(project.slug)?.src)), [projects]);
+  const project = projects[index];
+  const counter = t('projects.showcaseCounter', { current: number.format(index + 1), total: number.format(projects.length) });
 
   return (
-    <section ref={sectionRef} className="projects-section">
-      <div className="projects-inner">
-        <div className="projects-heading projects-content-boundary">
-          <Reveal as="p" preset="subtitle" className="projects-eyebrow" resetOnExit>{t('projects.eyebrow')}</Reveal>
-          <Reveal as="h2" preset="title" className="projects-title" delay={0.08} resetOnExit>{t('projects.title')}</Reveal>
-          <Reveal as="p" preset="paragraph" className="projects-subtitle" delay={0.16} resetOnExit>{t('projects.subtitle')}</Reveal>
-        </div>
-
-        <div className="projects-carousel-shell" dir="ltr">
-          {carouselReady ? (
-            <Suspense fallback={<div className="projects-carousel-skeleton" aria-hidden="true" />}>
-              <FlexCarousel
-                ref={carouselRef}
-                items={carouselItems}
-                preset="liquid"
-                intro="rise"
-                fit="landscape"
-                cardHeight={0.5}
-                gap={12}
-                radius={12}
-                squeeze={0.2}
-                focusOnClick
-                captions
-                captureWheel={false}
-                suspended={selectedProject !== null}
-                onSelect={(_, item, originRect) => openProject(item.projectIndex, originRect)}
-                ariaLabel={t('projects.carouselLabel')}
-                previousLabel={t('projects.previousProject')}
-                nextLabel={t('projects.nextProject')}
-              />
-            </Suspense>
-          ) : (
-            <div className="projects-carousel-skeleton" aria-hidden="true" />
-          )}
-        </div>
-
-        <p className="projects-carousel-hint projects-content-boundary" dir={direction}>{t('projects.carouselHint')}</p>
-      </div>
-
-      {activeProject && (
-        <Suspense fallback={null}>
-          <ProjectExpandedView
-            project={activeProject}
-            media={getProjectMedia(activeProject.slug)}
-            originRect={originRectRef.current}
-            reducedMotion={reducedMotion}
-            onHandoffReady={hideCarouselCard}
-            onCloseStart={showCarouselCard}
-            onClosed={finishClosingProject}
-            t={t}
-          />
-        </Suspense>
-      )}
+    <section className="projects-section" aria-labelledby="projects-showcase-title">
+      <LiquidDrag slides={slides} index={index} dir={i18n.dir()} label={t('projects.carouselLabel')}
+        onChange={(next) => { setIndex(next); rememberProject(projects[next].slug); }}>
+        {(go, title) => <>
+          <header className="showcase-heading">
+            <div><p>{t('projects.eyebrow')}</p><h2 id="projects-showcase-title">{t('projects.title')}</h2></div>
+            <p className="showcase-introduction">{t('projects.subtitle')}</p>
+          </header>
+          {title}
+          <div className="showcase-bottom">
+            <p className="showcase-summary">{project.subtitle}</p>
+            <Link id="showcase-explore" className="showcase-explore" to={projectPath(project.slug)}
+              state={{ showcaseDepth: 1 }}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                rememberProject(project.slug);
+                rememberShowcaseScroll(location.key, window.scrollY, project.slug);
+              }}>
+              {t('projects.exploreProject')} <span className="showcase-direction" aria-hidden="true">↗</span>
+            </Link>
+            <div className="showcase-controls">
+              <button type="button" onClick={() => go(-1)} aria-label={t('projects.previousProject')}><span aria-hidden="true">←</span></button>
+              <bdi className="showcase-count" dir="ltr" aria-hidden="true">{counter}</bdi>
+              <button type="button" onClick={() => go(1)} aria-label={t('projects.nextProject')}><span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <p className="visually-hidden" aria-live="polite" aria-atomic="true">{counter}. {project.title}</p>
+        </>}
+      </LiquidDrag>
     </section>
   );
-};
-
-export default Projects;
+}

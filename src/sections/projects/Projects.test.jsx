@@ -1,95 +1,86 @@
-import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import Projects from './Projects';
+import en from '../../i18n/locales/en.json';
+import ar from '../../i18n/locales/ar.json';
+import { getShowcaseReturn, swipeDirection } from './projectNavigation';
 
-const mockProjects = [
-  { slug: 'aarc', title: 'AARC', subtitle: 'Recruitment platform' },
-  { slug: 'shahm-law', title: 'Shahm Law', subtitle: 'Law firm CMS' },
-];
-const mockCloseFocus = jest.fn();
-const mockSetDetailOpen = jest.fn();
-
+let mockLanguage = 'en';
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    i18n: { language: 'en', dir: () => 'ltr' },
-    t: (key, options) => {
-      if (key === 'projects.items' && options?.returnObjects) return mockProjects;
-      if (key === 'projects.previewAlt') return `${options.title} project preview`;
-      return key;
-    },
-  }),
+  useTranslation: () => {
+    const translations = mockLanguage === 'ar' ? require('../../i18n/locales/ar.json') : require('../../i18n/locales/en.json');
+    return {
+      i18n: { dir: () => mockLanguage === 'ar' ? 'rtl' : 'ltr', language: mockLanguage },
+      t: (key) => translations.projects[key.split('.')[1]],
+    };
+  },
+}));
+jest.mock('./projectPresentation', () => ({
+  presentProject: (project, preview) => ({ id: project.slug, title: project.title, image: preview, scale: 1 }),
+}));
+jest.mock('./projectMedia', () => ({ getProjectPreview: (slug) => ({ src: `/${slug}/preview.webp` }) }));
+jest.mock('../../hooks/usePerformanceTier', () => ({
+  usePerformanceTier: () => ({ reducedMotion: true, tier: 'very-low', dpr: 1 }),
 }));
 
-jest.mock('../../hooks/useReducedMotion', () => () => true);
-jest.mock('../../components/ui/Reveal/Reveal', () => (props) => {
-  const { as: Tag = 'div', children } = props;
-  const domProps = { ...props };
-  delete domProps.as;
-  delete domProps.children;
-  delete domProps.resetOnExit;
-  delete domProps.preset;
-  delete domProps.delay;
-  return <Tag {...domProps}>{children}</Tag>;
+const catalog = ['aarc', 'shahm-law', 'kneeguide', 'tripsplit', 'dorina-pro',
+  'student-results', 'terhal', 'oqol', 'codeduo', 'social'];
+
+function HistoryControls() {
+  const navigate = useNavigate();
+  return <><button onClick={() => navigate(-1)}>History back</button><button onClick={() => navigate(1)}>History forward</button></>;
+}
+
+function Tree({ restore = false }) {
+  return <MemoryRouter><HistoryControls /><Routes>
+    <Route path="/" element={<Projects initialSlug={restore ? getShowcaseReturn('default')?.slug : undefined} />} />
+    <Route path="/projects/shahm-law" element={<h1>Case study</h1>} />
+  </Routes></MemoryRouter>;
+}
+
+beforeEach(() => { sessionStorage.clear(); mockLanguage = 'en'; });
+
+test('all project records and locale ordering remain aligned', () => {
+  for (const locale of [en, ar]) {
+    expect(locale.projects.items.map(item => item.slug)).toEqual(catalog);
+    expect(locale.projects.items.every(item => item.title && typeof item.liveLink === 'string')).toBe(true);
+  }
 });
-jest.mock('./projectMedia', () => ({
-  getProjectPreview: (slug) => ({ src: `/${slug}/preview.webp`, filename: 'preview.webp' }),
-  getProjectMedia: (slug) => slug === 'shahm-law'
-    ? { type: 'images', items: [{ src: '/shahm/home.png', filename: 'home.png' }] }
-    : { type: 'video', src: '/aarc/AARC.mp4', preview: { src: '/aarc/preview.webp' } },
-}));
-jest.mock('./FlexCarousel', () => {
-  const { forwardRef, useImperativeHandle } = require('react');
-  return {
-    __esModule: true,
-    default: forwardRef(({ items, onSelect, ariaLabel }, ref) => {
-      useImperativeHandle(ref, () => ({ closeFocus: mockCloseFocus, setDetailOpen: mockSetDetailOpen, focus: jest.fn() }));
-      return (
-        <div role="region" aria-label={ariaLabel}>
-          {items.map((item, index) => (
-            <button key={item.slug} type="button" onClick={() => onSelect(index, item, { left: 10, top: 20, width: 320, height: 180 })}>{item.title}</button>
-          ))}
-        </div>
-      );
-    }),
-  };
+
+test('DOM fallback supports arrows, route selection, and history', () => {
+  render(<Tree restore />);
+  fireEvent.keyDown(screen.getByRole('region', { name: 'Selected projects carousel' }), { key: 'ArrowRight' });
+  const explore = screen.getByRole('link', { name: /Explore project/ });
+  expect(explore).toHaveAttribute('href', '/projects/shahm-law');
+  fireEvent.click(explore);
+  expect(screen.getByRole('heading', { name: 'Case study' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+  expect(screen.getByRole('link', { name: /Explore project/ })).toHaveAttribute('href', '/projects/shahm-law');
+  fireEvent.click(screen.getByRole('button', { name: 'History forward' }));
+  expect(screen.getByRole('heading', { name: 'Case study' })).toBeInTheDocument();
 });
-jest.mock('./ProjectExpandedView', () => ({
-  __esModule: true,
-  default: ({ project, media, onHandoffReady, onCloseStart, onClosed }) => (
-    <div role="dialog" aria-label={project.title}>
-      <span>{media.type}</span>
-      <button type="button" onClick={onHandoffReady}>complete handoff</button>
-      <button type="button" onClick={() => { onCloseStart(); onClosed(); }}>close case</button>
-    </div>
-  ),
-}));
 
-describe('Projects carousel integration', () => {
-  beforeEach(() => {
-    mockCloseFocus.mockClear();
-    mockSetDetailOpen.mockClear();
-  });
+test('language changes preserve selection and RTL keyboard navigation', () => {
+  const { rerender } = render(<Tree />);
+  fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
+  mockLanguage = 'ar';
+  rerender(<Tree />);
+  expect(screen.getByRole('link', { name: /استكشف المشروع/ })).toHaveAttribute('href', '/projects/shahm-law');
+  fireEvent.keyDown(screen.getByRole('region', { name: 'عارض المشاريع المختارة' }), { key: 'ArrowLeft' });
+  expect(screen.getByRole('link', { name: /استكشف المشروع/ })).toHaveAttribute('href', '/projects/kneeguide');
+});
 
-  test('renders every localized project once and opens the matching media case study', async () => {
-    render(<Projects />);
+test('a failed cover does not break project browsing', () => {
+  const { container } = render(<Tree />);
+  const img = container.querySelector('.liquid-artwork');
+  fireEvent.error(img);
+  expect(img.style.visibility).toBe('hidden');
+  expect(screen.getByRole('link', { name: /Explore project/ })).toBeInTheDocument();
+});
 
-    expect(await screen.findByRole('button', { name: 'AARC' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'AARC' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Shahm Law' })).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Shahm Law' }));
-    expect(await screen.findByRole('dialog', { name: 'Shahm Law' })).toHaveTextContent('images');
-  });
-
-  test('returns to the same mounted carousel when the case study closes', async () => {
-    render(<Projects />);
-    fireEvent.click(await screen.findByRole('button', { name: 'AARC' }));
-    expect(await screen.findByRole('dialog', { name: 'AARC' })).toHaveTextContent('video');
-
-    fireEvent.click(screen.getByRole('button', { name: 'close case' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(mockSetDetailOpen).toHaveBeenCalledWith(false);
-    expect(mockCloseFocus).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'AARC' })).toBeInTheDocument();
-  });
+test('a tap, a vertical scroll, and a cancelled swipe do not advance', () => {
+  expect(swipeDirection(2, 1, 390, false)).toBe(0);
+  expect(swipeDirection(60, 120, 390, false)).toBe(0);
+  expect(swipeDirection(-120, 12, 390, true)).toBe(0);
+  expect(swipeDirection(-120, 12, 390, false)).toBe(1);
 });

@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import React, { useLayoutEffect } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import HeroSection from "../sections/hero/HeroSection";
 import HeroSilkTransition from "../sections/hero/HeroSilkTransition";
@@ -7,26 +7,35 @@ import EndingScene from "../sections/contact/EndingScene";
 import About from "../sections/about/About";
 import Experience from "../sections/experience/Experience";
 import Projects from "../sections/projects/Projects";
+import { getShowcaseReturn } from "../sections/projects/projectNavigation";
 import Skills from "../sections/skills/Skills";
 import Contact from "../sections/contact/Contact";
 import Footer from "../layout/Footer/Footer";
 const Homepage = () => {
   const location = useLocation();
+  const navType = useNavigationType();
+  const showcaseReturn = navType === 'POP' ? getShowcaseReturn(location.key) : null;
   const { t } = useTranslation();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (showcaseReturn) {
+      window.scrollTo({ top: showcaseReturn.top, behavior: 'instant' });
+      document.getElementById('showcase-explore')?.focus({ preventScroll: true });
+      return;
+    }
     // Scroll smoothly to section based on hash (e.g. #about)
     if (location.hash) {
       const section = document.querySelector(location.hash);
       if (section) {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
           section.scrollIntoView({ behavior: "smooth" });
         }, 60);
+        return () => clearTimeout(timer);
       }
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
-  }, [location]);
+  }, [location, showcaseReturn]);
 
   return (
     <main>
@@ -55,7 +64,7 @@ const Homepage = () => {
         <Experience />
       </section>
       <section id="projects">
-        <Projects />
+        <Projects initialSlug={showcaseReturn?.slug} />
       </section>
       <EndingScene skills={<section id="skills"><Skills /></section>}>
         <section id="contact">
