@@ -1,6 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
+import awsBadge from '../../assets/images/aws-certified-cloud-practitioner.png';
 import './About.css';
+
+const certifications = [{
+  name: 'AWS Certified Cloud Practitioner',
+  issuer: 'Amazon Web Services (AWS)',
+  exam: 'CLF-C02',
+  badge: awsBadge,
+}];
 
 const Profile = () => {
   const { t } = useTranslation();
@@ -20,7 +28,7 @@ const Profile = () => {
               with no heading at all; this is what gives the page a proper
               H1 > H2 structure instead of jumping straight to paragraphs. */}
           <h2 className="profile-eyebrow">{t('profile.eyebrow')}</h2>
-          <p className="profile-lede">{t('profile.lede')}</p>
+          <h3 className="profile-lede">{t('profile.lede')}</h3>
           {paragraphs.map((segments, i) => (
             <p className="profile-paragraph" key={i}>
               {segments.map((seg, j) => (
@@ -30,6 +38,26 @@ const Profile = () => {
               ))}
             </p>
           ))}
+          <section className="profile-certifications" aria-labelledby="profile-certifications-title">
+            <h3 id="profile-certifications-title" className="profile-meta-label">
+              {t('profile.certifications.title')}
+            </h3>
+            <ul>
+              {certifications.map(({ name, issuer, exam, badge, issued, expires, credentialUrl }) => (
+                <li key={name} className="profile-certification">
+                  {badge && <img src={badge} alt="" width="600" height="600" loading="lazy" />}
+                  <div>
+                    <strong><bdi lang="en">{name}</bdi></strong>
+                    {issuer && <span><bdi lang="en">{issuer}</bdi></span>}
+                    {exam && <span>{t('profile.certifications.exam')} <bdi>{exam}</bdi></span>}
+                    {issued && <span>{t('profile.certifications.issued')} <time dateTime={issued}>{issued}</time></span>}
+                    {expires && <span>{t('profile.certifications.expires')} <time dateTime={expires}>{expires}</time></span>}
+                    {credentialUrl && <a href={credentialUrl}>{t('profile.certifications.verify')}</a>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
 
         <div className="profile-meta">

@@ -46,52 +46,15 @@
   },
   "profile": {
     "eyebrow": "Profile",
-    "lede": "I am Fahad a Computer Engineer who builds reliable software that continues to perform efficiently long after launch day.",
-    "paragraphs": [
-      [
-        {
-          "t": "My core focus bridges the gap between Computer Engineering and "
-        },
-        {
-          "t": "Full-Stack development",
-          "h": true
-        },
-        {
-          "t": ": I design and develop backend architecture using Django and PostgreSQL, build frontend systems with React, and manage the infrastructure that keeps these systems running "
-        },
-        {
-          "t": "in production",
-          "h": true
-        },
-        {
-          "t": "."
-        }
-      ],
-      [
-        {
-          "t": "The true quality of any software is proven after its release. Leveraging my engineering background, I focus on building "
-        },
-        {
-          "t": "production-ready systems",
-          "h": true
-        },
-        {
-          "t": "—maintainable, clearly structured, and engineered around real-world constraints from the very first commit."
-        }
-      ],
-      [
-        {
-          "t": "Most of my work sits at the intersection of "
-        },
-        {
-          "t": "system architecture, IT infrastructure",
-          "h": true
-        },
-        {
-          "t": ", and frontend engineering—solving problems that span the entire stack from a comprehensive engineering perspective."
-        }
-      ]
-    ],
+    "lede": "Computer Engineer & Full-Stack Developer",
+    "paragraphs": [[{"t":"I build and maintain business applications, from database design and REST APIs in Django and Django REST Framework to interactive interfaces in React."}],[{"t":"I also deploy and operate these systems on Linux VPS environments. My work covers system administration, secure deployment, and keeping applications maintainable as business needs change."}]],
+    "certifications": {
+      "title": "Professional Certifications",
+      "exam": "Exam",
+      "issued": "Issued",
+      "expires": "Expires",
+      "verify": "Verify credential"
+    },
     "role": {
       "label": "Role",
       "value": "Computer Engineer / Full-Stack Engineer"

@@ -37,7 +37,7 @@
 
 .profile-inner {
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: clamp(3rem, 6vw, 6rem);
   max-width: 1200px;
   margin-inline: auto;
@@ -81,6 +81,32 @@
 .profile-paragraph:last-child {
   margin-bottom: 0;
 }
+
+.profile-certifications {
+  border-block-start: 1px solid rgba(255, 255, 255, .1);
+  margin-block-start: clamp(1.75rem, 3vw, 2.75rem);
+  max-inline-size: 68ch;
+  padding-block-start: 1rem;
+}
+
+.profile-certifications h3 { color: rgba(255, 255, 255, .72); }
+.profile-certifications ul { list-style: none; padding: 0; margin: 0; }
+
+.profile-certification {
+  display: grid;
+  grid-template-columns: clamp(3.625rem, 6vw, 5.25rem) minmax(0, 1fr);
+  gap: clamp(.75rem, 1.5vw, 1.25rem);
+  align-items: center;
+  padding-block: .4rem;
+  font-family: var(--font-heading);
+  line-height: 1.5;
+}
+
+.profile-certification img { display: block; width: 100%; height: auto; }
+.profile-certification strong,
+.profile-certification span { display: block; overflow-wrap: anywhere; }
+.profile-certification strong { color: white; font-size: 1rem; }
+.profile-certification span { color: rgba(255, 255, 255, .72); font-size: .875rem; }
 
 /* A flat, opaque strip laid behind the text — like a paper strip glued
    over the printed page. Placement is a composition choice, not a
