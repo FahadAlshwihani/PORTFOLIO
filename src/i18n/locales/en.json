@@ -47,7 +47,10 @@
   "profile": {
     "eyebrow": "Profile",
     "lede": "Computer Engineer & Full-Stack Developer",
-    "paragraphs": [[{"t":"I build and maintain business applications, from database design and REST APIs in Django and Django REST Framework to interactive interfaces in React."}],[{"t":"I also deploy and operate these systems on Linux VPS environments. My work covers system administration, secure deployment, and keeping applications maintainable as business needs change."}]],
+    "paragraphs": [
+      [{"t": "I develop integrated business applications and digital systems, from database design, backend architecture, and REST API development using Django and Django REST Framework to building interactive frontend applications with React."}],
+      [{"t": "My experience also extends to IT infrastructure management, systems and server administration, and application deployment across Linux and VPS environments, with a focus on security, reliability, scalability, and maintainability."}]
+    ],
     "certifications": {
       "title": "Professional Certifications",
       "exam": "Exam",
@@ -65,7 +68,8 @@
         "Computer Engineering",
         "Backend Architecture",
         "Frontend Engineering",
-        "IT Infrastructure"
+        "IT Infrastructure Management",
+        "Systems Administration"
       ]
     },
     "techStack": {

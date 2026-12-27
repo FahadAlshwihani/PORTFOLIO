@@ -421,28 +421,20 @@ const buildWeaveTexture = () => {
   return texture;
 };
 
-const drawFitted = (ctx, image, width, height, fit) => {
-  const scale = (fit === 'contain' ? Math.min : Math.max)(width / image.width, height / image.height);
+const drawFitted = (ctx, image, width, height, fit, position, zoom) => {
+  const scale = (fit === 'contain' ? Math.min : Math.max)(width / image.width, height / image.height) * zoom;
   const w = image.width * scale;
   const h = image.height * scale;
-  ctx.drawImage(image, (width - w) / 2, fit === 'cover' ? 0 : (height - h) / 2, w, h);
+  const [x, y] = position ?? [0.5, fit === 'cover' ? 0 : 0.5];
+  ctx.drawImage(image, (width - w) * x, (height - h) * y, w, h);
 };
 
-const paintFace = (canvas, image, color, fit, top = 0) => {
+const paintFace = (canvas, image, color, fit, position, zoom = 1) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.fillStyle = toCss(color);
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (image) {
-    const inset = Math.round(canvas.height * top);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, inset, canvas.width, canvas.height - inset);
-    ctx.clip();
-    ctx.translate(0, inset);
-    drawFitted(ctx, image, canvas.width, canvas.height - inset, fit);
-    ctx.restore();
-  }
+  if (image) drawFitted(ctx, image, canvas.width, canvas.height, fit, position, zoom);
 };
 
 const paintStrap = (canvas, image, color) => {
@@ -717,6 +709,8 @@ const stepSimulation = (sim, dt, physics, time, maxStep, scratch) => {
 
 const Lanyard = ({
   frontImage,
+  frontImagePosition,
+  frontImageScale = 1,
   backImage,
   imageFit = 'cover',
   cardColor = '#ffffff',
@@ -741,6 +735,11 @@ const Lanyard = ({
 }) => {
   const containerRef = useRef(null);
   const settingsRef = useRef(null);
+  // Normalized alignment within the space left by the fitted image.
+  const frontPosition = (frontImagePosition ?? [0.5, imageFit === 'contain' ? 0.5 : 0])
+    .map(value => clamp(value, 0, 1));
+  const frontScale = Math.max(1, frontImageScale);
+  const objectPosition = frontPosition.map(value => `${value * 100}%`).join(' ');
   const { t, i18n } = useTranslation();
   const quality = usePerformanceTier();
   const visible = useInViewport(containerRef, { rootMargin: '0px' });
@@ -753,6 +752,8 @@ const Lanyard = ({
 
   settingsRef.current = {
     frontImage,
+    frontPosition,
+    frontScale,
     backImage,
     print, visible, ...quality,
     imageFit: imageFit === 'contain' ? 'contain' : 'cover',
@@ -929,7 +930,7 @@ const Lanyard = ({
         frontTexture.dispose();
         backTexture.dispose();
       }
-      paintFace(frontCanvas, images.front, color, s.imageFit, 0.105);
+      paintFace(frontCanvas, images.front, color, s.imageFit, s.frontPosition, s.frontScale);
       const ctx = backCanvas.getContext('2d');
       if (!s.backImage && images.front && ctx) paintPersonalBack(ctx, images.front, s.print);
       else paintFace(backCanvas, images.back || images.front, color, s.imageFit);
@@ -1039,7 +1040,7 @@ const Lanyard = ({
           loadPrintFonts();
         });
       }
-      const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}`;
+      const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}|${s.frontPosition}|${s.frontScale}`;
       if (ready && (faceKey !== applied.faceKey || applied.print !== s.print)) {
         paintFaces();
         if (applied.print !== s.print) loadPrintFonts();
@@ -1410,7 +1411,14 @@ const Lanyard = ({
   return (
     <div ref={containerRef} className={`lanyard lanyard-wrapper ${className}`.trim()} style={style}>
       {frontImage && <div className="lanyard-still" aria-hidden="true">
-        <img src={frontImage} alt="" draggable={false} />
+        <div className="lanyard-still-print">
+          <img
+            src={frontImage}
+            alt=""
+            draggable={false}
+            style={{ objectFit: imageFit, objectPosition, transformOrigin: objectPosition, scale: frontScale }}
+          />
+        </div>
       </div>}
     </div>
   );

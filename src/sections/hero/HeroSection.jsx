@@ -46,6 +46,8 @@ export default function HeroSection() {
         <div className="hero-lanyard">
           <Lanyard
             frontImage="/ME.jpeg"
+            frontImagePosition={[0.44, 0.22]}
+            frontImageScale={1.06}
             imageFit="cover"
             orientation="portrait"
             finish="matte"

@@ -33,7 +33,7 @@ const Profile = () => {
             <p className="profile-paragraph" key={i}>
               {segments.map((seg, j) => (
                 <span key={j} className={seg.h ? 'profile-highlight' : undefined}>
-                  {seg.t}
+                  {seg.lang ? <bdi lang={seg.lang} dir="ltr">{seg.t}</bdi> : seg.t}
                 </span>
               ))}
             </p>
