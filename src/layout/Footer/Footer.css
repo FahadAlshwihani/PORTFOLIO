@@ -4,7 +4,7 @@
    this is deliberately NOT a continuation of the terminal's voice. */
 .site-footer{
   padding:2.75rem 1.5rem;
-  background: transparent;
+  background: rgba(12, 8, 16, .82);
   font-family: var(--font-content);
 }
 .footer-inner{
@@ -18,9 +18,9 @@
 }
 .footer-copyright{
   font-size:.8125rem;
-  color: rgba(255,255,255,.5);
+  color: #e4d8ed;
 }
 .footer-signature{
   font-size:.75rem;
-  color: rgba(255,255,255,.32);
+  color: #cbbbd7;
 }

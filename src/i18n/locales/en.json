@@ -779,7 +779,8 @@
   "contact": {
     "unified": {
       "intro": "Have a project in mind or want to talk about a role? Start a project conversation on WhatsApp, or reach me on LinkedIn about hiring or collaboration.",
-      "whatsapp": "Discuss a project · opens a draft",
+      "whatsapp": "Discuss a project",
+      "github": "Browse my projects",
       "linkedin": "Hiring and professional collaboration"
     },
     "projectInquiry": {"intro":"Have an idea or a project in mind? Let’s discuss what you need and how we can turn it into a technical solution.","title":"Discuss a project","message":"Hi Fahad, I have a project I'd like to discuss with you."},

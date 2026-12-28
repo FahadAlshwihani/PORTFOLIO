@@ -13,8 +13,14 @@
 .contact-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
 .contact-action { display: grid; align-content: center; gap: .2rem; min-block-size: 44px; padding: .65rem .8rem; border: 1px solid #5c476d; background: #1b1423; color: #f1e6fb; text-decoration: none; overflow-wrap: anywhere; }
 .contact-action span { color: #d4c3e3; font-size: .85rem; line-height: 1.55; }
-.contact-action--primary { border-color: #a383c3; box-shadow: 3px 3px #463057; }
-.contact-action:hover { border-color: #e1c5ff; }
+.contact-action { grid-template-columns: 18px minmax(0, 1fr); column-gap: .65rem; align-items: center; }
+.contact-action svg { color: #d4b4fa; }
+.contact-action span { grid-column: 2; }
+@media (hover: hover) { .contact-action:hover { border-color: #ddc2f8; background: #271b32; } }
+.contact-action:active { border-color: #ddc2f8; background: #342443; }
+@media (prefers-reduced-motion: no-preference) {
+  .contact-action { transition: background-color 140ms ease, border-color 140ms ease; }
+}
 .contact-action:focus-visible { outline: 2px solid #e1c5ff; outline-offset: 3px; }
 #contact-whatsapp { scroll-margin-block-start: 5rem; }
-@media (max-width: 480px) { .contact-action:nth-child(-n+2) { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .contact-actions { grid-template-columns: minmax(0, 1fr); } }
