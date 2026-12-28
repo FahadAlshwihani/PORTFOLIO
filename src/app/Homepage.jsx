@@ -25,10 +25,15 @@ const Homepage = () => {
     }
     // Scroll smoothly to section based on hash (e.g. #about)
     if (location.hash) {
-      const section = document.querySelector(location.hash);
+      const section = document.getElementById(location.hash.slice(1));
       if (section) {
         const timer = setTimeout(() => {
-          section.scrollIntoView({ behavior: "smooth" });
+          if (location.state?.commandFocus) {
+            section.setAttribute('tabindex', '-1');
+            section.focus({ preventScroll: true });
+          }
+          const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          section.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
         }, 60);
         return () => clearTimeout(timer);
       }

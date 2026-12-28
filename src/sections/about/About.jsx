@@ -8,10 +8,18 @@ const certifications = [{
   issuer: 'Amazon Web Services (AWS)',
   exam: 'CLF-C02',
   badge: awsBadge,
+  issued: '2026-12-26',
+  expires: '2029-12-26',
+  credentialUrl: 'https://www.credly.com/badges/6fcb1d2a-1bcd-4651-af5c-09f3a75eb7de/public_url',
+  profileUrl: 'https://www.credly.com/users/fahad-alshwihani',
 }];
 
 const Profile = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const dates = new Intl.DateTimeFormat(i18n.resolvedLanguage === 'ar' ? 'ar-SA' : 'en-US', {
+    dateStyle: 'long', calendar: 'gregory', timeZone: 'UTC',
+  });
+  const formatDate = (date) => dates.format(new Date(date));
 
   const paragraphs = t('profile.paragraphs', { returnObjects: true });
   const specializationItems = t('profile.specialization.items', { returnObjects: true });
@@ -38,21 +46,24 @@ const Profile = () => {
               ))}
             </p>
           ))}
-          <section className="profile-certifications" aria-labelledby="profile-certifications-title">
+          <section id="certifications" className="profile-certifications" aria-labelledby="profile-certifications-title">
             <h3 id="profile-certifications-title" className="profile-meta-label">
               {t('profile.certifications.title')}
             </h3>
             <ul>
-              {certifications.map(({ name, issuer, exam, badge, issued, expires, credentialUrl }) => (
+              {certifications.map(({ name, issuer, exam, badge, issued, expires, credentialUrl, profileUrl }) => (
                 <li key={name} className="profile-certification">
                   {badge && <img src={badge} alt="" width="600" height="600" loading="lazy" />}
                   <div>
                     <strong><bdi lang="en">{name}</bdi></strong>
                     {issuer && <span><bdi lang="en">{issuer}</bdi></span>}
                     {exam && <span>{t('profile.certifications.exam')} <bdi>{exam}</bdi></span>}
-                    {issued && <span>{t('profile.certifications.issued')} <time dateTime={issued}>{issued}</time></span>}
-                    {expires && <span>{t('profile.certifications.expires')} <time dateTime={expires}>{expires}</time></span>}
-                    {credentialUrl && <a href={credentialUrl}>{t('profile.certifications.verify')}</a>}
+                    {issued && <span>{t('profile.certifications.issued')} <time dateTime={issued}>{formatDate(issued)}</time></span>}
+                    {expires && <span>{t('profile.certifications.expires')} <time dateTime={expires}>{formatDate(expires)}</time></span>}
+                    <div className="profile-credential-links">
+                      {credentialUrl && <a href={credentialUrl} target="_blank" rel="noopener noreferrer">{t('profile.certifications.verify')}</a>}
+                      {profileUrl && <a href={profileUrl} target="_blank" rel="noopener noreferrer">{t('profile.certifications.profile')}</a>}
+                    </div>
                   </div>
                 </li>
               ))}

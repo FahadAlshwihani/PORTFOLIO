@@ -1,0 +1,6 @@
+.terminal-not-found { min-block-size: 100svh; display: grid; align-content: center; justify-items: start; padding: 6rem max(1.25rem, 8vw) 3rem; gap: .8rem; color: #f0eafa; }
+.terminal-not-found p, .terminal-not-found h1 { margin: 0; }
+.terminal-not-found h1 { font: 700 clamp(2rem, 6vw, 4rem)/1.1 var(--font-display); }
+.terminal-not-found code { color: #c7adff; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.terminal-not-found div { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; }
+.terminal-not-found a { color: #e6d3ff; padding-block: .7rem; }

@@ -1,4 +1,5 @@
 import Header from "./Header/Header";
+import CommandShell from "../components/commands/CommandShell";
 
 // Owns the global shell only: the fixed Header plus whatever page content is
 // routed in as children. Footer is intentionally NOT rendered here — it
@@ -7,9 +8,9 @@ import Header from "./Header/Header";
 // Pulling Footer out to this level would break that background effect.
 export default function SiteLayout({ children }) {
   return (
-    <>
+    <CommandShell>
       <Header isFixed={true} />
       {children}
-    </>
+    </CommandShell>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
+import EngineeringStudy from './EngineeringStudy';
 import { getProjectMedia, getProjectImageAlt } from './projectMedia';
 import { projectPath, rememberProject, wrapProjectIndex } from './projectNavigation';
 import './Projects.css';
@@ -193,6 +194,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
               </div>
             )}
 
+            <EngineeringStudy project={project} t={t} />
             <div className="project-case-body">
               <div className="project-case-narrative">
             {overviewSegments.length > 0 && (

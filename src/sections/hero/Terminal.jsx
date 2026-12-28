@@ -168,7 +168,7 @@ export default function Terminal() {
   // The looping cycle: whoami's banner, then three short status lines,
   // then a directory listing, forever.
   const cycle = useMemo(() => {
-    const role = t('contact.values.role');
+    const role = t('profile.role.value');
     const location = t('contact.values.location');
     const uptime = t('hero.terminal.uptime');
     const featuredProjects = FEATURED_PROJECT_KEYS.map((key) => t(`hero.terminal.featuredProjects.${key}`));

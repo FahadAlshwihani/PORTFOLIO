@@ -18,10 +18,37 @@
       "whatsapp": "WhatsApp"
     }
   },
+  "engineering": {
+    "title": "Engineering case study", "diagram": "Application architecture · logical view",
+    "sections": {"problem": "Business problem", "responsibilities": "My responsibilities", "solution": "Technical solution", "decisions": "Engineering decisions", "production": "Production and deployment", "reliability": "Security and reliability", "evidence": "What shipped"},
+    "aarc": {
+      "flow": {"client": "Role-specific dashboards", "delivery": "Production delivery", "api": "Shared REST API", "data": "Relational records"},
+      "problem": "Recruitment and rental teams needed separate workspaces without duplicating records or losing track of a request as it moved between roles.",
+      "responsibilities": "I worked across the React dashboards, the Django API and data model, and deployment to the Linux production environment.",
+      "solution": "Four React workspaces use a shared REST API. Django REST Framework handles authentication, permissions, and workflow transitions; MySQL stores the relational records.",
+      "decisions": "The API owns the workflow rules. Validating state changes there keeps each dashboard from having to implement its own version of those rules.",
+      "production": "Nginx handles reverse proxying and static delivery, while Gunicorn serves the Django application on Linux.",
+      "reliability": "Access is enforced at the API boundary. Shared permission policies scope records by role, and backend validation rejects invalid transitions.",
+      "evidence": "Four role-specific dashboards share one deployed backend. The project walkthrough shows the shipped interface."
+    }
+  },
+  "commands": {
+    "title": "Command palette", "search": "Search commands", "empty": "No matching commands.",
+    "move": "select", "run": "run command",
+    "labels": {
+      "whoami": "About Fahad", "projects": "View projects", "experience": "Work experience",
+      "certifications": "Professional certifications", "cv": "Download résumé", "contact": "Get in touch",
+      "github": "GitHub profile", "linkedin": "LinkedIn profile", "langAr": "Switch to Arabic",
+      "langEn": "Switch to English", "help": "List all commands"
+    }
+  },
+  "notFound": {"title": "Route not found", "description": "This address doesn’t point to a portfolio page.", "home": "Return home"},
   "seo": {
-    "h1": "Fahad Al-Shwihani — Full-Stack Developer, React & Django Engineer, and IT Infrastructure Engineer"
+    "h1": "Fahad Alshwihani — Computer Engineer · Full-Stack Developer · Infrastructure & Systems"
   },
   "hero": {
+    "statement": "I build production-ready web applications and the infrastructure that powers them.",
+    "availability": "Open to opportunities",
     "terminal": {
       "uptime": "Building production systems since 2024",
       "connection": {
@@ -48,19 +75,20 @@
     "eyebrow": "Profile",
     "lede": "Computer Engineer & Full-Stack Developer",
     "paragraphs": [
-      [{"t": "I develop integrated business applications and digital systems, from database design, backend architecture, and REST API development using Django and Django REST Framework to building interactive frontend applications with React."}],
-      [{"t": "My experience also extends to IT infrastructure management, systems and server administration, and application deployment across Linux and VPS environments, with a focus on security, reliability, scalability, and maintainability."}]
+      [{"t": "I’m a computer engineer working across full-stack development and IT infrastructure. I build React interfaces and REST APIs with Python, Django, and Django REST Framework, and design relational data models with PostgreSQL."}],
+      [{"t": "I deploy and maintain applications on Linux and manage the systems they run on. My focus is secure, scalable software that stays maintainable in production. I also hold the AWS Certified Cloud Practitioner credential."}]
     ],
     "certifications": {
       "title": "Professional Certifications",
       "exam": "Exam",
       "issued": "Issued",
       "expires": "Expires",
-      "verify": "Verify credential"
+      "verify": "Verify credential",
+      "profile": "Credly profile"
     },
     "role": {
       "label": "Role",
-      "value": "Computer Engineer / Full-Stack Engineer"
+      "value": "Computer Engineer · Full-Stack Developer · Infrastructure & Systems"
     },
     "specialization": {
       "label": "Specialization",

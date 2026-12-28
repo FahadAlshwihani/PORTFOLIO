@@ -93,6 +93,11 @@
 
 }
 
+.hero-professional { max-inline-size: min(100%, 36ch); font: 500 clamp(.82rem, 1.3vw, 1.08rem)/1.4 var(--font-content); color: #ede6fc; }
+.hero-professional p { margin: 0; }
+.hero-professional .hero-availability { margin-block-start: .35rem; font-size: .8em; color: #d0baf7; }
+.hero-availability span { color: #b796fb; }
+
 /* Sized off .hero-terminal-stage's own real container width (cqw, set
    up in Terminal.css), not the viewport — so it tracks the terminal's
    actual available space at every breakpoint continuously, instead of

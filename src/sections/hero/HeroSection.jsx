@@ -1,5 +1,7 @@
 import Lanyard from '../../components/ui/Lanyard/Lanyard';
 import Terminal from './Terminal';
+import { useTranslation } from 'react-i18next';
+import { openToOpportunities } from '../../app/professionalProfile';
 import './HeroSection.css';
 
 // Silk itself now renders in HeroSilkTransition (see Homepage.jsx) — a
@@ -13,6 +15,7 @@ import './HeroSection.css';
 // (FaultyTerminal) and interaction-only components (ProjectModal) stay
 // lazy.
 export default function HeroSection() {
+  const { t } = useTranslation();
   return (
     <div className="hero-section">
       <svg width="0" height="0" style={{ position: 'absolute' }}>
@@ -42,6 +45,10 @@ export default function HeroSection() {
         <div className="hero-text-shield" />
         <div className="hero-glass-text">
           <Terminal />
+          <div className="hero-professional">
+            <p>{t('hero.statement')}</p>
+            {openToOpportunities && <p className="hero-availability"><span aria-hidden="true">▪</span> {t('hero.availability')}</p>}
+          </div>
         </div>
         <div className="hero-lanyard">
           <Lanyard

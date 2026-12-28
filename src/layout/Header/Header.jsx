@@ -2,13 +2,15 @@ import React, { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import StaggeredMenu from "./StaggeredMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
+import { CommandTrigger } from "../../components/commands/CommandShell";
+import { professionalLinks } from "../../app/professionalProfile";
 import { useActiveSection } from "../../hooks/useActiveSection";
 
 // Matches the section ids rendered in Homepage.jsx — stable module-level
 // reference so useActiveSection's effect doesn't re-run every render.
 const SECTION_IDS = ["home", "about", "experience", "projects", "skills", "contact"];
 const MENU_COLORS = ["#B19EEF", "#5227FF", "#1A1528"];
-const LANGUAGE_SWITCHER = <LanguageSwitcher />;
+const HEADER_UTILITIES = <><LanguageSwitcher /><CommandTrigger /></>;
 
 export default function Header({ isFixed }) {
   const { t, i18n } = useTranslation();
@@ -22,8 +24,8 @@ export default function Header({ isFixed }) {
   // for anything other than the activeItemId it actually needs.
   const socialItems = useMemo(
     () => [
-      { label: t("navigation.socials.github"), link: "https://github.com/FahadAlshwihani" },
-      { label: t("navigation.socials.linkedin"), link: "https://www.linkedin.com/in/fahad-alshwihani/" },
+      { label: t("navigation.socials.github"), link: professionalLinks.github },
+      { label: t("navigation.socials.linkedin"), link: professionalLinks.linkedin },
       { label: t("navigation.socials.whatsapp"), link: "https://wa.me/966509739309" },
     ],
     [t]
@@ -73,7 +75,7 @@ export default function Header({ isFixed }) {
       displayItemNumbering={true}
       menuButtonText={t("navigation.menu")}
       closeButtonText={t("navigation.close")}
-      languageSwitcher={LANGUAGE_SWITCHER}
+      languageSwitcher={HEADER_UTILITIES}
     />
   );
 }

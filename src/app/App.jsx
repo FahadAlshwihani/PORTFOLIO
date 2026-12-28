@@ -1,12 +1,23 @@
 import React, { lazy, Suspense } from "react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route, useSearchParams } from "react-router-dom";
 import SiteLayout from "../layout/SiteLayout";
 import Homepage from "./Homepage";
 import { PerformanceTierProvider } from "../hooks/usePerformanceTier";
+import { projectPath } from "../sections/projects/projectNavigation";
+import PageMetadata from "./PageMetadata";
+import NotFound from "./NotFound";
 
 const ProjectCasePage = lazy(() => import("../sections/projects/ProjectCasePage"));
+
+function ProjectsEntry() {
+  const [params] = useSearchParams();
+  const { t } = useTranslation();
+  const project = params.get('project');
+  const known = t('projects.items', { returnObjects: true }).some(({ slug }) => slug === project);
+  return <Navigate replace to={known ? projectPath(project) : '/#projects'} />;
+}
 
 export default function App() {
   const { i18n } = useTranslation();
@@ -31,10 +42,12 @@ export default function App() {
   return (
     <PerformanceTierProvider>
       <SiteLayout>
+        <PageMetadata />
         <Routes>
           <Route path="/" element={<Homepage />} />
+          <Route path="/projects" element={<ProjectsEntry />} />
           <Route path="/projects/:slug" element={<Suspense fallback={null}><ProjectCasePage /></Suspense>} />
-          <Route path="*" element={<Homepage />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </SiteLayout>
     </PerformanceTierProvider>
