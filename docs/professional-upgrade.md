@@ -112,3 +112,29 @@ Apache fallback remains unchanged: valid deep links and unknown paths can receiv
 First hands-on review: open an Arabic and English homepage; drag across all three Hero links and confirm release does not navigate; flip with mouse, touch and keyboard; scroll over the card on a phone and tablet; open the palette, press Escape, and check focus return; enter `start-project` and `whatsapp`; inspect the draft without sending; try LinkedIn and download the résumé; open the AARC and Dorina Pro routes; repeat with reduced motion. Treat local review readiness separately from production approval.
 
 Validation: 44 tests across 14 suites and a successful production build. Main gzip size versus Phase Six: 397.39 kB JS (−31.98 kB) and 12.06 kB CSS (−1.44 kB). Chromium checked nine layouts per language with no horizontal overflow. At 390 × 844 the unified terminal measured 489 px tall in Arabic and 516 px in English. Verified keyboard palette routing and focus to WhatsApp, the draft URL, an actual résumé download, and mouse drag/release across the Hero links without navigation. No message was sent. Full-page capture suppressed portions of viewport-triggered content, so viewport captures are the visual evidence. Lighthouse, GPU timings, fresh reduced-motion and physical-device checks are still outstanding.
+## Phase Eight — final acceptance
+
+The Phase Seven WhatsApp difference was persistent CSS (a special border and offset shadow), not screenshot timing. All Contact actions now share icon dimensions and resting, hover, active, and focus rules. Draft behavior is unchanged but is no longer implementation copy. The footer uses a translucent dark surface with lighter text.
+
+The two browser-runtime packages were updated within their existing major versions: i18next 26.3.3 → 26.3.4 and React Router DOM 7.9.4 → 7.14.2. The lockfile delta is scoped. Re-audit: 74 entries (4 critical, 42 high, 17 moderate, 11 low); i18next no longer appears as a direct finding, but the re-audit still includes Router through 7.14.2. Do not treat this as a complete Router fix. The critical Node tooling paths documented above remain. No forced fixes or deployment changes were made. The app ships a static SPA; staging must separately validate Apache response codes and public source-map policy. Dev-server advisories matter if the preview is exposed, but do not by themselves establish browser or Apache reachability.
+
+### Original Muse checklist closure
+
+| # | Original recommendation | Status | Source and evidence | Remaining / acceptance |
+| --- | --- | --- | --- | --- |
+| 1 | Availability indicator and response expectations | Partial | HeroSection, professionalProfile; localized availability in Hero | Accepted without response promise |
+| 2 | Outcome-oriented Hero identity | Completed | HeroSection and locale files; semantic identity remains in the DOM | Accept |
+| 3 | Intent-driven navigation | Completed | HeroSection, commandRegistry, HeroSection.test | Accept; physical-device review |
+| 4 | Copyable functional terminal actions | Completed | CommandPalette, publicClipboard.test | Accept; browser-denial smoke check pending |
+| 5 | Ctrl/Cmd+K Command Palette | Completed | CommandShell and CommandShell.test | Accept; native mobile keyboard pending |
+| 6 | Interactive Whoami narrative | Completed | About and Capabilities.test verify link destinations | Accept |
+| 7 | Problem-to-solution project case studies with evidence | Completed | EngineeringStudy and its tests, AARC and Dorina Pro records | Accept |
+| 8 | High-quality Arabic typography and RTL | Completed | Arabic locale, typography tokens, responsive visual checks | Accept for local review; physical Safari pending |
+| 9 | Engineering decision notes | Completed | engineeringStudies and engineering locale entries | Accept |
+| 10 | llms.txt and shareable project URLs | Partial | ProjectCasePage builds canonical public links; sitemap and robots retained | Accept canonical sharing; optional file deferred |
+| 11 | Terminal 404 and concise FAQ | Partial | NotFound, PageMetadata, public/.htaccess | Client UI accepted; FAQ intentionally omitted; staging HTTP status pending |
+| 12 | Truthful professional statistics | Intentionally Deferred | About and Skills use qualitative evidence | Accepted without fabricated metrics |
+
+Release decision: NO-GO for deployment until the remaining browser Router advisory is dispositioned against actual usage, staging route/status and source-map policy are verified, and Fahad completes the physical-device acceptance checks. Local review is appropriate.
+
+Final validation: 44 tests in 14 suites passed, and the production build succeeded. Main JS 398.70 kB gzip (+1.31 kB versus Phase Seven); CSS 12.11 kB (+53 B). Chromium checked five sizes per language with matching resting borders and no horizontal overflow; keyboard palette routing focused the WhatsApp link, résumé download succeeded, and keyboard flip changed the card state. Mobile and desktop Contact captures are the visual evidence. Complete reveal-aware full-page exports, Lighthouse, GPU/scroll profiling, fresh pointer drag and reduced-motion checks, and physical/staging checks are not signed off.
