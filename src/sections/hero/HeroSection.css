@@ -23,7 +23,29 @@
 .identity-hero-statement { color: #e2d9ec; font: 400 clamp(.94rem, 1.8vw, 1.08rem)/1.6 var(--font-content); }
 .identity-hero-copy .identity-hero-statement { margin-block-start: .65rem; }
 .identity-hero-copy .identity-hero-availability { margin-block-start: .65rem; color: #dbc5ff; font: 500 .82rem/1.5 var(--font-heading); }
-.identity-hero-availability span { color: #ba9af6; }
+.identity-hero-availability span {
+  display: inline-block;
+  inline-size: .45rem;
+  block-size: .45rem;
+  margin-inline-end: .5em;
+  vertical-align: .1em;
+  border-radius: 50%;
+  background: #a0c9ad;
+}
+.identity-hero-copy:lang(ar) h1 {
+  line-height: 1.32;
+  margin-block-end: clamp(.75rem, 1.55svh, 1.25rem);
+}
+.identity-hero-copy:lang(ar) .identity-hero-role { line-height: 1.65; }
+.identity-hero-copy:lang(ar) .identity-hero-statement {
+  line-height: 1.75;
+  margin-block-start: clamp(.75rem, 1.5svh, 1.125rem);
+  text-wrap: pretty;
+}
+.identity-hero-copy:lang(ar) .identity-hero-availability {
+  line-height: 1.7;
+  margin-block-start: clamp(1rem, 2svh, 1.5rem);
+}
 @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
   .identity-hint-fine { display: inline; }
   .identity-hint-coarse { display: none; }

@@ -56,15 +56,15 @@
     "h1": "Fahad Alshwihani — Computer Engineer · Full-Stack Developer · Infrastructure & Systems"
   },
   "hero": {
-    "statement": "I build production-ready web applications and the infrastructure that powers them.",
-    "availability": "Open to opportunities",
+    "statement": "I design and build end-to-end digital solutions, from web applications to the infrastructure that powers them.",
+    "availability": "Open to projects, collaborations & opportunities",
     "name": "Fahad Alshwihani",
     "positioning": "Computer Engineer · Full-Stack Developer",
     "flipLabel": "Flip Fahad’s card",
     "hintFine": "Click to flip · Drag to interact",
     "hintCoarse": "Tap to flip",
     "lanyard": {
-      "name": "Fahad Al-Shwihani",
+      "name": "Fahad Alshwihani",
       "roleLine1": "Full-Stack Developer",
       "roleLine2": "IT Infrastructure Systems"
     }
@@ -757,10 +757,10 @@
       "status": "Launching communication interface..."
     },
     "values": {
-      "name": "Fahad Al-Shwihani",
+      "name": "Fahad Alshwihani",
       "role": "Full-Stack Engineer",
       "location": "Saudi Arabia",
-      "status": "Available for opportunities",
+      "status": "Open to projects, collaborations & opportunities",
       "opportunities": [
         "full-stack",
         "backend",

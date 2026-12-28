@@ -42,7 +42,7 @@ export default function HeroSection() {
       <h1 id="hero-name">{t('hero.name')}</h1>
       <p className="identity-hero-role">{t('hero.positioning')}</p>
       <p className="identity-hero-statement">{t('hero.statement')}</p>
-      {openToOpportunities && <p className="identity-hero-availability"><span aria-hidden="true">▪</span> {t('hero.availability')}</p>}
+      {openToOpportunities && <p className="identity-hero-availability"><span aria-hidden="true" />{t('hero.availability')}</p>}
     </div>
   </section>;
 }
