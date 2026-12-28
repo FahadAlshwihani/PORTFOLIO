@@ -52,3 +52,4 @@
 @media (max-height: 540px) {
   .command-dialog { margin-block-start: 0; }
 }
+.command-copy-fallback { min-inline-size: 0; inline-size: 100%; min-block-size: 44px; margin-block: .5rem; color: inherit; background: #100c17; border: 1px solid #806ab2; }

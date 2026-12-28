@@ -40,3 +40,30 @@ Chromium viewport checks covered the requested desktop and phone sizes, tablet p
 Fresh browser measurements versus Phase Two: at 1280 × 720 the canvas grew from 439 to 720 CSS px tall (555,335 to 910,800 backing pixels). At 390 × 844 it grew from 456 to 844 CSS px tall (171,000 to 316,500 backing pixels). The measured ultrawide canvas remained below 2.2 million backing pixels. Backing size is a workload proxy, not a GPU timing measurement. The existing visibility, idle scheduling and motion preferences still apply; there is no second Lanyard renderer or additional render loop.
 
 Validation: 35 automated tests passed across 10 suites; the production build succeeded. Gzipped main JS is 447.19 kB (+1.17 kB versus the reported Phase Two build); main CSS is 13.21 kB (+0.30 kB). The build reports stale browser compatibility data; no dependencies changed.
+
+## Phase five
+
+- **About and capabilities:** The profile now links to the Flint Consulting experience, AARC, the existing AWS credential, and the configured GitHub profile. Skills replaces moving logo rows and the duplicate About stack list with four delivery capabilities. The sources are the existing Flint Consulting entry and the AARC and Dorina Pro project records. No standalone Services section or quantified experience claims were added.
+- **Evidence and credibility:** Existing engineering disclosures now lead with the problem and solution. AARC retains its public logical architecture and walkthrough; Dorina Pro describes browser-local storage and points to its existing project media. Status comes from the project records, not from public URLs. The existing credential badge, issue and expiry dates, and Credly URLs are unchanged.
+- **Terminal and discoverability:** Contact keeps its WhatsApp draft and adds a bilingual inquiry introduction. The palette copies public links only after selection and offers a selectable URL when permission is unavailable. Sharing uses the canonical public project origin, including when tested locally. The homepage has a localized client-and-career description; no new asset or external tracking request was added.
+
+Review with `npm start`: check About, `/#skills`, `/projects/aarc`, `/projects/dorina-pro`, and `/#contact`. Search the Command Palette for `copy portfolio` and `start-project`. Check an unknown route separately: the client shows a localized 404 and applies noindex, but the Apache fallback serves the shared shell. A deployment-specific Phase Six option is to generate an allowlist from the same canonical project routes and serve a real 404 for unmatched routes; verify aliases and valid reloads in staging before changing Apache.
+
+### Scope checklist
+
+The original Muse recommendation document was not present in the repository or supplied with this request. The following checklist covers the twelve corresponding workstreams in the Phase Five brief, not an attributed Muse transcript.
+
+| Workstream | Disposition |
+| --- | --- |
+| About narrative | Completed |
+| Professional references | Completed |
+| Evidence-led capabilities | Completed |
+| AARC engineering study | Completed |
+| Dorina Pro engineering study | Completed |
+| Extra case studies | Intentionally skipped: no additional verified evidence gathered |
+| Professional statistics | Intentionally skipped: qualitative evidence is more useful here |
+| AWS credibility | Completed without duplicating the credential |
+| Functional terminal copy actions | Completed in the palette; existing Contact actions retained |
+| Project inquiry | Completed |
+| Canonical sharing and discoverability | Completed for sharing and localized metadata; optional llms.txt and FAQ skipped |
+| HTTP-level 404 | Deferred to Phase Six; client behavior preserved |

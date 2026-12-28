@@ -547,6 +547,7 @@ const Contact = () => {
           see .visually-hidden's comment. Reuses the nav's existing
           "Contact" translation rather than adding a new one. */}
       <h2 className="visually-hidden">{t("navigation.contact")}</h2>
+      <p className="contact-inquiry-intro">{t('contact.projectInquiry.intro')}</p>
       <a className="contact-action contact-project-inquiry" href={projectInquiryUrl(t('contact.projectInquiry.message'))}
         target="_blank" rel="noopener noreferrer">
         <WhatsAppIcon />

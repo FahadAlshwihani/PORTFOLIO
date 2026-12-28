@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation, matchPath } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { projectPath } from '../sections/projects/projectNavigation';
+import { portfolioOrigin } from './professionalProfile';
 
 export default function PageMetadata() {
   const { pathname } = useLocation();
@@ -12,8 +13,8 @@ export default function PageMetadata() {
       .find(({ slug }) => slug === match.params.slug);
     const isIndex = pathname === '/' || pathname === '/projects' || pathname === '/projects/';
     const title = project ? `${project.title} | FYAA` : isIndex ? t('seo.h1') : `${t('notFound.title')} | FYAA`;
-    const description = project?.subtitle || (isIndex ? t('hero.statement') : t('notFound.description'));
-    const canonical = `https://fyaa.io${project ? projectPath(project.slug) : '/'}`;
+    const description = project?.subtitle || (isIndex ? t('seo.description') : t('notFound.description'));
+    const canonical = `${portfolioOrigin}${project ? projectPath(project.slug) : '/'}`;
     const set = (selector, name, value) => document.querySelector(selector)?.setAttribute(name, value);
     document.title = title;
     set('meta[name="description"]', 'content', description);

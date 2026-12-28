@@ -1,4 +1,4 @@
-import { professionalLinks, resume } from '../../app/professionalProfile';
+import { professionalLinks, resume, portfolioOrigin, awsCredentialUrl } from '../../app/professionalProfile';
 
 export const commands = [
   { id: 'home', aliases: ['hero', 'start'], section: 'home' },
@@ -13,6 +13,10 @@ export const commands = [
   { id: 'github', aliases: ['git', 'repositories'], external: professionalLinks.github },
   { id: 'linkedin', aliases: ['social', 'network'], external: professionalLinks.linkedin },
   { id: 'whatsapp', aliases: ['chat', 'message'], external: professionalLinks.whatsapp },
+  { id: 'copyPortfolio', name: 'copy portfolio', aliases: ['نسخ الموقع'], copy: portfolioOrigin },
+  { id: 'copyGithub', name: 'copy github', aliases: ['نسخ جيت هب'], copy: professionalLinks.github },
+  { id: 'copyLinkedin', name: 'copy linkedin', aliases: ['نسخ لينكدإن'], copy: professionalLinks.linkedin },
+  { id: 'copyCredential', name: 'copy credential', aliases: ['نسخ الشهادة'], copy: awsCredentialUrl },
   { id: 'langAr', name: 'lang ar', aliases: ['arabic', 'rtl'], language: 'ar' },
   { id: 'langEn', name: 'lang en', aliases: ['english', 'ltr'], language: 'en' },
   { id: 'help', aliases: ['?', 'commands'], showAll: true },

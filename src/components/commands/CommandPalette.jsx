@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { matchCommands, sectionDestination, sectionFocus } from './commandRegistry';
+import { tryCopyPublicLink } from '../../app/publicClipboard';
 
 export default function CommandPalette({ onDismiss }) {
   const { t, i18n } = useTranslation();
@@ -10,6 +11,7 @@ export default function CommandPalette({ onDismiss }) {
   const input = useRef(null);
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState(0);
+  const [copyResult, setCopyResult] = useState(null);
   const results = matchCommands(query, t);
   const active = results.length ? Math.min(position, results.length - 1) : -1;
 
@@ -36,8 +38,13 @@ export default function CommandPalette({ onDismiss }) {
     }
   }, [active, query]);
 
-  const select = (command) => {
+  const select = async (command) => {
     if (!command) return;
+    if (command.copy) {
+      const copied = await tryCopyPublicLink(command.copy);
+      setCopyResult({ copied, url: command.copy });
+      return;
+    }
     if (command.showAll) { setQuery(''); setPosition(0); input.current.focus(); return; }
     onDismiss({ restore: !command.section });
     if (command.section) navigate(sectionDestination(command.section), { state: sectionFocus });
@@ -68,7 +75,7 @@ export default function CommandPalette({ onDismiss }) {
           aria-label={t('commands.search')} placeholder={t('commands.search')} value={query}
           aria-expanded="true" aria-autocomplete="list" aria-controls="command-results"
           aria-activedescendant={active >= 0 ? `command-${results[active].id}` : undefined}
-          onChange={event => { setQuery(event.target.value); setPosition(0); }}
+          onChange={event => { setQuery(event.target.value); setPosition(0); setCopyResult(null); }}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return;
             if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && results.length) {
@@ -84,6 +91,9 @@ export default function CommandPalette({ onDismiss }) {
         </li>)}
       </ul>
       {!results.length && <p role="status">{t('commands.empty')}</p>}
+      <div role="status">{copyResult && t(copyResult.copied ? 'clipboard.success' : 'clipboard.failure')}</div>
+      {copyResult && !copyResult.copied && <input className="command-copy-fallback" dir="ltr" readOnly
+        aria-label={t('clipboard.manual')} value={copyResult.url} onFocus={event => event.target.select()} />}
       <footer><kbd dir="ltr">↑ ↓</kbd> {t('commands.move')} <kbd dir="ltr">↵</kbd> {t('commands.run')}</footer>
     </div>
   </dialog>;

@@ -47,6 +47,7 @@
     "labels": {
       "home": "Go to home", "skills": "View technical skills", "whatsapp": "Open WhatsApp conversation",
       "startProject": "Discuss a project",
+      "copyPortfolio": "Copy portfolio URL", "copyGithub": "Copy GitHub URL", "copyLinkedin": "Copy LinkedIn URL", "copyCredential": "Copy credential verification URL",
       "whoami": "About Fahad", "projects": "View projects", "experience": "Work experience",
       "certifications": "Professional certifications", "cv": "Download résumé", "contact": "Get in touch",
       "github": "GitHub profile", "linkedin": "LinkedIn profile", "langAr": "Switch to Arabic",
@@ -55,6 +56,7 @@
   },
   "notFound": {"title": "Route not found", "description": "This address doesn’t point to a portfolio page.", "home": "Return home"},
   "seo": {
+    "description": "Explore Fahad Alshwihani’s web applications, backend systems, and production work. Get in touch about a project or professional opportunity.",
     "h1": "Fahad Alshwihani — Computer Engineer · Full-Stack Developer · Infrastructure & Systems"
   },
   "hero": {
@@ -772,8 +774,9 @@
       "description": "Turn repeatable work into practical tools, such as calculating standings and organizing tournament stages."
     }
   },
+  "clipboard": {"success":"Link copied.","failure":"Automatic copy was unavailable. Copy the link manually.","manual":"Link to copy manually"},
   "contact": {
-    "projectInquiry": {"title":"Discuss a project","message":"Hi Fahad, I have a project I'd like to discuss with you."},
+    "projectInquiry": {"intro":"Have an idea or a project in mind? Let’s discuss what you need and how we can turn it into a technical solution.","title":"Discuss a project","message":"Hi Fahad, I have a project I'd like to discuss with you."},
     "intro": {
       "status": "Launching communication interface..."
     },

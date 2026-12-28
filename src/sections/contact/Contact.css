@@ -601,3 +601,4 @@ html[lang='ar'] p.contact-output {
 }
 @keyframes contact-cursor-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .contact-section .term-cursor { animation: none; } }
+.contact-inquiry-intro { max-inline-size: 58ch; padding-inline: 1rem; margin: 0 auto .75rem; text-align: center; line-height: 1.7; }

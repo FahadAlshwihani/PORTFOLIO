@@ -5,6 +5,8 @@ import Reveal from '../../components/ui/Reveal/Reveal';
 import EngineeringStudy from './EngineeringStudy';
 import { getProjectMedia, getProjectImageAlt } from './projectMedia';
 import { projectPath, rememberProject, wrapProjectIndex } from './projectNavigation';
+import { portfolioOrigin } from '../../app/professionalProfile';
+import { tryCopyPublicLink } from '../../app/publicClipboard';
 import './Projects.css';
 
 const ArrowIcon = () => (
@@ -30,15 +32,7 @@ const ShareIcon = () => (
 );
 
 export const copyShareUrl = async (url) => {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(url);
-      return;
-    } catch {
-      // Clipboard permissions can be denied even when the API exists.
-      // Continue to the synchronous fallback instead of failing the share.
-    }
-  }
+  if (await tryCopyPublicLink(url)) return;
 
   const textarea = document.createElement('textarea');
   textarea.value = url;
@@ -47,8 +41,10 @@ export const copyShareUrl = async (url) => {
   textarea.style.opacity = '0';
   document.body.appendChild(textarea);
   textarea.select();
-  const copied = document.execCommand('copy');
-  textarea.remove();
+  const focus = document.activeElement;
+  let copied;
+  try { copied = document.execCommand?.('copy'); }
+  finally { textarea.remove(); focus?.focus?.({ preventScroll: true }); }
   if (!copied) throw new Error('Unable to copy project share URL');
 };
 
@@ -97,9 +93,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
   const activeImageAlt = getProjectImageAlt(project.title, activeImage);
 
   const handleShare = async () => {
-    const shareUrl = new URL(window.location.href);
-    shareUrl.search = '';
-    shareUrl.hash = '';
+    const shareUrl = new URL(projectPath(project.slug), portfolioOrigin);
     const payload = {
       title: project.title,
       text: t('projects.shareVideoText', { title: project.title }),
