@@ -17,3 +17,10 @@
   .engineering-flow { grid-auto-flow: row; }
   .engineering-flow svg, .engineering-flow:dir(rtl) svg { inset-inline-end: calc(50% - 7px); inset-block-start: auto; inset-block-end: -1.15rem; transform: rotate(90deg); }
 }
+.engineering-study summary { min-block-size: 52px; }
+.engineering-lead { margin-block: .5rem 1.5rem; padding-inline-start: 1rem; border-inline-start: 2px solid #9874c4; }
+.engineering-lead h2 { font-size: 1.15rem; }
+.engineering-study figure { padding: clamp(.8rem, 2vw, 1.4rem); background: #110d19; border: 1px solid #473953; }
+.engineering-flow li { min-block-size: 4.5rem; border-block-start-color: #9a78bc; }
+.engineering-notes p { max-inline-size: 65ch; }
+.engineering-study:lang(ar) .engineering-notes p { line-height: 1.8; }

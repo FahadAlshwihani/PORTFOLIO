@@ -307,3 +307,11 @@
 .profile-credential-links a { display: inline-flex; align-items: center; min-block-size: 33px; font-size: .85rem; }
 .profile-credential-links a:focus-visible { outline: 2px solid #d9c4ff; outline-offset: 3px; }
 #certifications { scroll-margin-block-start: 6rem; }
+.profile-section:lang(ar) .profile-paragraph { line-height: 1.85; }
+.profile-section:lang(ar) .profile-lede { line-height: 1.4; }
+.profile-references { margin-block: 1.25rem 1.75rem; gap: .5rem; }
+.profile-references a {
+  min-block-size: 44px; padding: .4rem .65rem; border: 1px solid #5a456b;
+  background: #17111e; text-decoration: none; line-height: 1.45;
+}
+.profile-references a:hover { border-color: #be9eef; color: #fff; }

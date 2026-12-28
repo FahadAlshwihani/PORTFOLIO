@@ -602,3 +602,7 @@ html[lang='ar'] p.contact-output {
 @keyframes contact-cursor-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .contact-section .term-cursor { animation: none; } }
 .contact-inquiry-intro { max-inline-size: 58ch; padding-inline: 1rem; margin: 0 auto .75rem; text-align: center; line-height: 1.7; }
+.contact-inquiry-intro { color: #ede1fa; text-wrap: pretty; }
+.contact-action.contact-project-inquiry { background: #1e142a; border-color: #9777b9; border-radius: 0; box-shadow: 4px 4px #4f3668; }
+.contact-action.contact-project-inquiry:hover { border-color: #e1c5ff; }
+.contact-action:focus-visible { outline: 2px solid #e1c5ff; outline-offset: 4px; }

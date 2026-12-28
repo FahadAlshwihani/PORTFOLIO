@@ -8,7 +8,7 @@ export default function EngineeringStudy({ project, t }) {
   return <details id="engineering" className="engineering-study">
     <summary>{t('engineering.title')}</summary>
     <div className="engineering-content">
-      <div className="engineering-notes">
+      <div className="engineering-notes engineering-lead">
         {['problem', 'solution'].map(key => <section key={key}>
           <h2>{t(`engineering.sections.${key}`)}</h2><p>{copy(key)}</p>
         </section>)}

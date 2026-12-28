@@ -27,10 +27,9 @@ const Profile = () => {
 
   const paragraphs = t('profile.paragraphs', { returnObjects: true });
   const specializationItems = t('profile.specialization.items', { returnObjects: true });
-  const focusItems = t('profile.focus.items', { returnObjects: true });
 
   return (
-    <Reveal as="section" className="profile-section">
+    <Reveal as="section" threshold={0.1} className="profile-section">
       <div className="profile-inner">
         <div className="profile-editorial">
           {/* .profile-eyebrow is a pure class selector (no tag qualifier),
@@ -82,11 +81,6 @@ const Profile = () => {
 
         <div className="profile-meta">
           <div className="profile-meta-row">
-            <span className="profile-meta-label">{t('profile.role.label')}</span>
-            <span className="profile-meta-value">{t('profile.role.value')}</span>
-          </div>
-
-          <div className="profile-meta-row">
             <span className="profile-meta-label">{t('profile.specialization.label')}</span>
             <ul className="profile-meta-list">
               {specializationItems.map((item, i) => (
@@ -100,14 +94,6 @@ const Profile = () => {
             <span className="profile-meta-value">{t('profile.location.value')}</span>
           </div>
 
-          <div className="profile-meta-row">
-            <span className="profile-meta-label">{t('profile.focus.label')}</span>
-            <ul className="profile-meta-list">
-              {focusItems.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ul>
-          </div>
         </div>
       </div>
     </Reveal>
