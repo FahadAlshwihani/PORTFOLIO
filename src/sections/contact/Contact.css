@@ -577,3 +577,21 @@ html[lang='ar'] .contact-note {
 html[lang='ar'] .contact-action-text {
   gap: calc(var(--terminal-card-gap) * .26);
 }
+
+html[lang='ar'] p.contact-output {
+  font-family: var(--font-content);
+  letter-spacing: normal;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+.contact-section .term-cursor {
+  display: inline-block;
+  width: .55ch;
+  height: 1em;
+  background: #fff;
+  animation: contact-cursor-blink 1s steps(1, end) infinite;
+}
+@keyframes contact-cursor-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .contact-section .term-cursor { animation: none; } }

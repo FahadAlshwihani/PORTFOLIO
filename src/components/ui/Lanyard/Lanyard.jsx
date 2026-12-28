@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { usePerformanceTier } from '../../../hooks/usePerformanceTier';
 import useInViewport from '../../../hooks/useInViewport';
 import { registerSharedFrame } from '../../../hooks/useSharedRAF';
+import { canDragCard, movedPastTap, shouldFlipCard } from './cardGesture';
 import { paintPersonalBack } from './paintPersonalBack';
 import * as THREE from 'three';
 
@@ -729,11 +730,14 @@ const Lanyard = ({
   elasticity = 0.5,
   breeze = 0.5,
   interactive = true,
+  flipLabel,
+  hintId,
   intro = true,
   className = '',
   style
 }) => {
   const containerRef = useRef(null);
+  const flipRef = useRef(null);
   const settingsRef = useRef(null);
   // Normalized alignment within the space left by the fitted image.
   const frontPosition = (frontImagePosition ?? [0.5, imageFit === 'contain' ? 0.5 : 0])
@@ -1075,7 +1079,10 @@ const Lanyard = ({
 
       if (s.reducedMotion && applied.reducedMotion === false && placed) {
         cancelGrab();
+        const turn = sim.turn;
         placeHanging(sim, layout, false, scratch);
+        sim.turn = sim.twist = sim.twistRaw = turn;
+        sim.body.quaternion.setFromAxisAngle(scratch.a.set(0, 1, 0), turn);
         settled = true;
       }
       applied = { layoutKey, framingKey, imageKey, faceKey, strapColor: s.strapColor, strapScale,
@@ -1232,6 +1239,7 @@ const Lanyard = ({
           nodes.some(node => !Number.isFinite(node.lengthSq()))) {
           cancelGrab();
           placeHanging(sim, layout, false, scratch);
+          container.setAttribute('aria-pressed', 'false');
         }
         settled = sim.calm > 1.2 && !sim.grab && current.breeze === 0;
       }
@@ -1270,21 +1278,37 @@ const Lanyard = ({
       const body = sim.body;
       const up = scratch.a.set(0, 1, 0).applyQuaternion(body.quaternion);
       let direction = sim.turn > 0 ? -1 : 1;
-      if (sim.turn === 0) {
+      if (sim.turn === 0 && point) {
         const away = scratch.c.subVectors(point, camera.position).normalize();
         direction = scratch.b.subVectors(point, body.position).cross(away).dot(up) < 0 ? -1 : 1;
       }
       sim.turn = sim.turn === 0 ? Math.PI * direction : 0;
-      body.angular.addScaledVector(up, FLIP_SPIN * direction);
+      container.setAttribute('aria-pressed', String(sim.turn !== 0));
+      if (settingsRef.current.reducedMotion) {
+        body.quaternion.setFromAxisAngle(up, sim.turn);
+        sim.twistRaw = sim.twist = sim.turn;
+      } else {
+        body.angular.addScaledVector(up, FLIP_SPIN * direction);
+        settled = false;
+        sim.calm = 0;
+      }
+      start();
+    };
+    flipRef.current = () => {
+      if (drawable() && placed && settingsRef.current.interactive && pointerId === null) flip();
     };
 
     const onPointerDown = event => {
-      if (!drawable() || !placed || !settingsRef.current.interactive || settingsRef.current.reducedMotion ||
-        event.pointerType !== 'mouse' || event.button !== 0 || pointerId !== null ||
-        event.target.closest?.('a, button, input, [role="button"], nav')) return;
+      if (!drawable() || !placed || !settingsRef.current.interactive ||
+        event.isPrimary === false || event.button !== 0 || pointerId !== null) return;
       toPointer(event);
       const hit = pickCard();
       if (!hit) return;
+      const drag = canDragCard(event.pointerType, settingsRef.current.reducedMotion);
+      press = { x: event.clientX, y: event.clientY, time: performance.now(), type: event.pointerType, point: hit.point.clone() };
+      pointerId = event.pointerId;
+      // Touch uses the browser's implicit capture and remains eligible for scrolling.
+      if (!drag) return;
       sim.grab = {
         local: hit.point.clone().sub(sim.body.position).applyQuaternion(sim.body.quaternion.clone().invert()),
         rotation: sim.body.quaternion.clone(),
@@ -1292,36 +1316,35 @@ const Lanyard = ({
         from: hit.point.clone(),
         target: hit.point.clone()
       };
-      press = { x: event.clientX, y: event.clientY, time: performance.now(), point: hit.point.clone() };
-      pointerId = event.pointerId;
       settled = false;
       sim.calm = 0;
       canvas.setPointerCapture?.(event.pointerId);
+      container.focus({ preventScroll: true });
       setCursor('grabbing');
       event.preventDefault();
       start();
     };
 
     const onPointerMove = event => {
-      if (event.pointerType !== 'mouse' || !drawable() || !placed || !settingsRef.current.interactive || settingsRef.current.reducedMotion) return;
+      if (!drawable() || !placed || !settingsRef.current.interactive) return;
       if (pointerId !== null && pointerId !== event.pointerId) return;
+      if (press && movedPastTap(press, event)) press = null;
+      if (event.pointerType === 'touch') return;
       toPointer(event);
       if (sim.grab) {
-        if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6) press = null;
         raycaster.ray.at(sim.grab.reach, sim.grab.target);
         start();
         return;
       }
-      if (event.pointerType === 'touch') return;
       hovering = !!pickCard();
-      setCursor(hovering ? 'grab' : '');
+      setCursor(hovering ? (canDragCard(event.pointerType, settingsRef.current.reducedMotion) ? 'grab' : 'pointer') : '');
     };
 
     const onPointerUp = event => {
       if (pointerId !== event.pointerId) return;
       pointerId = null;
       sim.grab = null;
-      if (press && event.type === 'pointerup' && performance.now() - press.time < 450) flip(press.point);
+      if (shouldFlipCard(press, event, performance.now())) flip(press.point);
       press = null;
       if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
       setCursor(hovering && event.pointerType !== 'touch' ? 'grab' : '');
@@ -1336,12 +1359,12 @@ const Lanyard = ({
       if (captured !== null && canvas.hasPointerCapture?.(captured)) canvas.releasePointerCapture(captured);
       setCursor('');
     };
-    const interactionRoot = container.closest('.hero-section') || container;
+    const interactionRoot = container;
     interactionRoot.addEventListener('pointerdown', onPointerDown);
     interactionRoot.addEventListener('pointermove', onPointerMove);
     interactionRoot.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', onPointerUp);
-    canvas.addEventListener('lostpointercapture', onPointerUp);
+    interactionRoot.addEventListener('pointercancel', onPointerUp);
+    interactionRoot.addEventListener('lostpointercapture', onPointerUp);
     const onLost = event => {
       event.preventDefault();
       lost = true;
@@ -1384,6 +1407,7 @@ const Lanyard = ({
 
     return () => {
       alive = false;
+      flipRef.current = null;
       stop();
       cancelGrab();
       applyRef.current = null;
@@ -1393,8 +1417,8 @@ const Lanyard = ({
       interactionRoot.removeEventListener('pointerdown', onPointerDown);
       interactionRoot.removeEventListener('pointermove', onPointerMove);
       interactionRoot.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointercancel', onPointerUp);
-      canvas.removeEventListener('lostpointercapture', onPointerUp);
+      interactionRoot.removeEventListener('pointercancel', onPointerUp);
+      interactionRoot.removeEventListener('lostpointercapture', onPointerUp);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
@@ -1409,7 +1433,15 @@ const Lanyard = ({
   }, []);
 
   return (
-    <div ref={containerRef} className={`lanyard lanyard-wrapper ${className}`.trim()} style={style}>
+    <div ref={containerRef} className={`lanyard lanyard-wrapper ${className}`.trim()} style={style}
+      role={flipLabel ? 'button' : undefined} tabIndex={flipLabel ? 0 : undefined} aria-label={flipLabel}
+      aria-pressed={flipLabel ? false : undefined} aria-describedby={hintId}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (!event.repeat) flipRef.current?.();
+      }}
+      onClick={event => { if (event.detail === 0) flipRef.current?.(); }}>
       {frontImage && <div className="lanyard-still" aria-hidden="true">
         <div className="lanyard-still-print">
           <img

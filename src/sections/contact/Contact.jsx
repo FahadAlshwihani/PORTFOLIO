@@ -5,7 +5,6 @@ import Reveal from "../../components/ui/Reveal/Reveal";
 import TextType from "../../components/ui/TextType/TextType";
 import useReducedMotion from "../../hooks/useReducedMotion";
 import { resume, professionalLinks } from "../../app/professionalProfile";
-import "../hero/Terminal.css";
 import "./Contact.css";
 
 // Intro line above the terminal — a natural continuation of the Hero SSH
@@ -71,7 +70,6 @@ const COMMANDS = {
 
 const WHATSAPP_PATH = siWhatsapp.svg.match(/<path d="([^"]+)"/)?.[1] ?? "";
 const WHATSAPP_HEX = `#${siWhatsapp.hex}`;
-const WHATSAPP_NUMBER = "966509739309";
 const RESUME_HREF = resume.href;
 const RESUME_FILENAME = resume.filename;
 
@@ -250,7 +248,7 @@ const buildBlocks = (t, opportunities) => [
 // memoize it — ContactSequence otherwise re-rendered this entire DOM
 // subtree on every keystroke of the live typing layer.
 const TerminalGhost = memo(({ t, blocks }) => (
-  <div className="contact-terminal-body-ghost" aria-hidden="true" inert="">
+  <div className="contact-terminal-body-ghost" aria-hidden="true" inert>
     {blocks.map((block) => (
       <div className="contact-block" key={block.key}>
         <PromptLine command={block.command} />
@@ -286,7 +284,7 @@ const ContactActions = ({ t }) => (
         </span>
       </a>
 
-      <a className="contact-action" href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer noopener">
+      <a className="contact-action" href={professionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">
         <WhatsAppIcon />
         <span className="contact-action-text">
           <span className="contact-action-title">{t("contact.actions.whatsappTitle")}</span>
@@ -410,7 +408,7 @@ const ContactSequence = ({ t, opportunities, reducedMotion, visible }) => {
             animated line below is `position: absolute`, so its growing
             text can never resize this wrapper (or shift the terminal
             below it). */}
-        <div className="contact-intro-ghost" aria-hidden="true" inert="">
+        <div className="contact-intro-ghost" aria-hidden="true" inert>
           <IntroCommandLine />
           <p className="contact-intro-status">{t("contact.intro.status")}</p>
         </div>

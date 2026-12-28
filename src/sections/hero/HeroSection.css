@@ -1,268 +1,29 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
-
-/* ============================================================
-   HERO SECTION
-   Sections: Base → Desktop → Tablet (601–900px) → Mobile (≤600px)
-   ============================================================ */
-
-
-/* ── Base ─────────────────────────────────────────────────── */
-
-.hero-section {
-  align-items: center;
-  direction: ltr;
-  display: flex;
-  height: 100vh;
-  justify-content: center;
-  overflow: hidden;
+.identity-hero {
   position: relative;
-  width: 100%;
+  min-block-size: 100vh;
+  min-block-size: 100svh;
+  display: grid;
+  grid-template-rows: minmax(0, auto) auto;
+  align-content: start;
+  padding-block-end: max(clamp(2.5rem, 6svh, 5rem), env(safe-area-inset-bottom));
+  color: #f3eefb;
 }
-
-.hero-overlay {
-  align-items: center;
-  display: flex;
-  flex-direction: row;
-  inset: 0;
-  justify-content: center;
-  pointer-events: none;
-  position: absolute;
-  z-index: 2;
+.identity-hero-stage { block-size: clamp(18rem, 61svh, 42rem); min-inline-size: 0; overflow: clip; }
+.identity-hero-stage .lanyard-wrapper { position: relative; inline-size: 100%; block-size: 100%; touch-action: pan-y pinch-zoom; }
+.identity-hero-stage .lanyard-still { --card-height: min(56cqh, 50.625cqw); left: 50%; inset-inline-start: auto; }
+.identity-hero-stage .lanyard-wrapper:focus-visible { outline: 2px solid #d3bdff; outline-offset: -4px; }
+.identity-hero-copy { text-align: center; max-inline-size: 44rem; padding-inline: 1.25rem; margin-inline: auto; }
+.identity-hero-copy p { margin: 0; }
+.identity-hero-copy h1 { font: 700 clamp(2.05rem, 5vw, 4rem)/1.12 var(--font-display); margin: .65rem 0 .35rem; text-wrap: balance; }
+.identity-hero-hint { color: #c9b9de; font: 500 .78rem/1.5 var(--font-heading); }
+.identity-hint-fine { display: none; }
+.identity-hero-role { color: #e5d5ff; font: 600 clamp(.95rem, 2vw, 1.22rem)/1.5 var(--font-heading); }
+.identity-hero-statement { color: #e2d9ec; font: 400 clamp(.94rem, 1.8vw, 1.08rem)/1.6 var(--font-content); }
+.identity-hero-copy .identity-hero-statement { margin-block-start: .65rem; }
+.identity-hero-copy .identity-hero-availability { margin-block-start: .65rem; color: #dbc5ff; font: 500 .82rem/1.5 var(--font-heading); }
+.identity-hero-availability span { color: #ba9af6; }
+@media (hover: hover) and (pointer: fine) {
+  .identity-hint-fine { display: inline; }
+  .identity-hint-coarse { display: none; }
 }
-
-.hero-text {
-  align-items: stretch;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  justify-content: stretch;
-  position: relative;
-  z-index: 2;
-  flex: 1;
-}
-
-/* Shields the text column from canvas pointer capture on narrow viewports */
-.hero-text-shield {
-  display: none;
-}
-
-.hero-lanyard {
-  height: 100%;
-  inset: 0;
-  pointer-events: none;
-  position: absolute;
-  width: 100%;
-  z-index: 3;
-}
-
-.hero-lanyard .lanyard-wrapper {
-  height: 100%;
-  inset: 0;
-  overflow: visible;
-  pointer-events: auto;
-  position: absolute;
-  touch-action: none;
-  width: 100%;
-}
-
-.hero-lanyard canvas {
-  pointer-events: auto;
-  touch-action: none;
-}
-
-.hero-glass-text {
-
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-start;
-
-  height: 100%;
-  width: 100%;
-
-  padding-inline:
-    clamp(2rem, 6vw, 6rem);
-
-  padding-bottom:
-    clamp(2rem, 5vw, 5rem);
-
-  gap:
-    clamp(.5rem, 1vw, .9rem);
-
-  box-sizing: border-box;
-
-}
-
-.hero-professional { max-inline-size: min(100%, 36ch); font: 500 clamp(.82rem, 1.3vw, 1.08rem)/1.4 var(--font-content); color: #ede6fc; }
-.hero-professional p { margin: 0; }
-.hero-professional .hero-availability { margin-block-start: .35rem; font-size: .8em; color: #d0baf7; }
-.hero-availability span { color: #b796fb; }
-
-/* Sized off .hero-terminal-stage's own real container width (cqw, set
-   up in Terminal.css), not the viewport — so it tracks the terminal's
-   actual available space at every breakpoint continuously, instead of
-   jumping between separately-guessed values that could (and did)
-   mismatch the real rendered width. 4.4cqw keeps the widest banner
-   line comfortably inside 100cqw with margin to spare (verified against
-   actual rendered width, not just the theoretical monospace ratio);
-   the rem bounds keep it from reading too small on narrow phones or
-   growing past the site's established scale on ultra-wide screens. */
-.hero-ascii-banner {
-  font-size: clamp(0.72rem, 4.4cqw, 2.4rem);
-}
-
-.hero-terminal-stage {
-
-  font-size: var(--hero-sub-size);
-
-}
-
-
-/* ── Tablet  601px – 900px ───────────────────────────────── */
-
-@media (min-width: 601px) and (max-width: 900px) {
-  .hero-terminal-stage {
-    font-size: var(--hero-sub-size-tablet);
-  }
-
-  .hero-glass-text {
-    gap: 1rem;
-    padding: 2rem;
-    padding-block-end: 3rem;
-  }
-}
-
-/* ── Small Desktop / Laptop 901px – 1200px ─────────────── */
-
-@media (min-width: 901px) and (max-width: 1200px) {
-
-  .hero-glass-text {
-    width: 100%;
-    height: 100%;
-
-    justify-content: flex-end;
-
-    padding-inline: 3rem;
-    padding-bottom: 6.2rem;
-
-    gap: .9rem;
-  }
-
-  .hero-terminal-stage {
-    font-size: clamp(1.05rem, 1.4vw, 1.3rem);
-  }
-
-}
-
-/* ── Laptop 1201px – 1920px ──────────────────────────────────
-   The hero's intended focus split is ~85% the interactive card, ~15% the
-   terminal. Below 1201px the terminal already has its own smaller clamp
-   (see the 901–1200 bracket above); above 1920px is large/ultra-wide
-   desktop, deliberately left on the unbounded base clamp below, untouched.
-   In between — the common laptop panel sizes (1366×768 up through
-   1920×1080) — the base clamp's preferred value keeps climbing on `vw`
-   while the card's own scale (see Lanyard.jsx's sceneConfig) used to sit
-   flat across most of that same span, so the terminal grew relative to
-   the card the wider the laptop got. Fixed on both sides: the card's
-   scale is now a continuous ramp across this exact range instead of flat
-   steps (Lanyard.jsx), and this bracket scales the terminal on the same
-   kind of continuous `clamp()` as the base rule, just proportionally
-   smaller (~12% off the base curve throughout), so the ratio between the
-   two stays consistent across the whole range rather than diverging. */
-@media (min-width: 1201px) and (max-width: 1920px) {
-  .hero-terminal-stage {
-    font-size: clamp(1.05rem, .75vw + .57rem, 1.42rem);
-  }
-
-  .hero-glass-text {
-    gap: clamp(.45rem, .85vw, .75rem);
-  }
-}
-
-/* ── Mobile  ≤600px ──────────────────────────────────────── */
-
-@media (max-width: 600px) {
-  .hero-section {
-    height: 100svh;
-    min-height: 720px;
-  }
-
-  .hero-overlay {
-    flex-direction: row;
-    align-items: stretch;
-    justify-content: center;
-    overflow: hidden;
-  }
-
-  .hero-lanyard {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    z-index: 3;
-    pointer-events: none;
-  }
-
-  .hero-lanyard .lanyard-wrapper {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    transform: none;
-    overflow: visible;
-    pointer-events: auto;
-    touch-action: pan-y;
-  }
-
-  .hero-lanyard canvas {
-    width: 100% !important;
-    height: 100% !important;
-    pointer-events: auto !important;
-    touch-action: pan-y !important;
-  }
-
-  .hero-lanyard {
-    pointer-events: none !important;
-  }
-
-  .hero-lanyard .lanyard-wrapper,
-  .hero-lanyard canvas {
-    pointer-events: auto !important;
-    touch-action: pan-y !important;
-  }
-
-  .hero-glass-text {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-end;
-    padding: 1.5rem;
-    padding-bottom: 2.6rem;
-    gap: 0.8rem;
-    text-align: start;
-    pointer-events: none;
-  }
-
-  .hero-terminal-stage {
-    font-size: var(--hero-sub-size-mobile);
-    text-align: start;
-  }
-
-  .hero-text-shield {
-    display: none;
-  }
-}
-
-@media (pointer: coarse) {
-  .hero-lanyard .lanyard-wrapper,
-  .hero-lanyard canvas {
-    pointer-events: auto;
-    touch-action: pan-y;
-  }
-}
+@media (max-width: 600px) { .identity-hero-stage { block-size: clamp(17rem, 54svh, 31rem); } }

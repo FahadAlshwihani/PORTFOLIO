@@ -6,14 +6,15 @@ import './commands.css';
 
 const Palette = lazy(() => import('./CommandPalette'));
 
-export function CommandTrigger({ labelled = false }) {
+export function CommandTrigger({ labelled = false, menu = false }) {
   const { t } = useTranslation();
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   return <CommandContext.Consumer>{open => (
     <button type="button" className="command-trigger" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-      aria-label={t('commands.title')} title={t('commands.title')} onClick={open}>
-      <code dir="ltr" aria-hidden="true">&gt;_</code>{labelled
-        ? <span>{t('commands.title')}</span> : <kbd className="command-shortcut" dir="ltr" aria-hidden="true">{shortcut}</kbd>}
+      aria-label={menu ? `${t('navigation.menu')} — ${t('commands.title')}` : t('commands.title')} title={t('commands.title')} onClick={open}>
+      <code dir="ltr" aria-hidden="true">&gt;_</code>
+      {(menu || labelled) && <span>{t(menu ? 'navigation.menu' : 'commands.title')}</span>}
+      {!labelled && <kbd className="command-shortcut" dir="ltr" aria-hidden="true">{shortcut}</kbd>}
     </button>
   )}</CommandContext.Consumer>;
 }

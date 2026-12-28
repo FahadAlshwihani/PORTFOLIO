@@ -1,14 +1,17 @@
 import { professionalLinks, resume } from '../../app/professionalProfile';
 
 export const commands = [
+  { id: 'home', aliases: ['hero', 'start'], section: 'home' },
   { id: 'whoami', aliases: ['about', 'profile'], section: 'about' },
   { id: 'projects', aliases: ['work', 'portfolio'], section: 'projects' },
   { id: 'experience', aliases: ['jobs', 'career'], section: 'experience' },
+  { id: 'skills', aliases: ['tools', 'stack'], section: 'skills' },
   { id: 'certifications', aliases: ['aws', 'credly', 'credentials'], section: 'certifications' },
   { id: 'cv', aliases: ['resume', 'pdf'], download: resume },
   { id: 'contact', aliases: ['connect', 'reach'], section: 'contact' },
   { id: 'github', aliases: ['git', 'repositories'], external: professionalLinks.github },
   { id: 'linkedin', aliases: ['social', 'network'], external: professionalLinks.linkedin },
+  { id: 'whatsapp', aliases: ['chat', 'message'], external: professionalLinks.whatsapp },
   { id: 'langAr', name: 'lang ar', aliases: ['arabic', 'rtl'], language: 'ar' },
   { id: 'langEn', name: 'lang en', aliases: ['english', 'ltr'], language: 'en' },
   { id: 'help', aliases: ['?', 'commands'], showAll: true },

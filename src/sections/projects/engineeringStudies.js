@@ -9,4 +9,8 @@ export const engineeringStudies = {
     ],
     sections: ['problem', 'responsibilities', 'solution', 'decisions', 'production', 'reliability', 'evidence'],
   },
+  'dorina-pro': {
+    flow: [{ id: 'client', tech: 'SPA' }, { id: 'rules', tech: 'League · Knockout' }, { id: 'storage', tech: 'localStorage' }],
+    sections: ['problem', 'solution', 'decisions', 'production'],
+  },
 };

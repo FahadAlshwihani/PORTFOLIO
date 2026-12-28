@@ -9,7 +9,7 @@ import CommandShell from "../components/commands/CommandShell";
 export default function SiteLayout({ children }) {
   return (
     <CommandShell>
-      <Header isFixed={true} />
+      <Header />
       {children}
     </CommandShell>
   );

@@ -11,6 +11,9 @@ test.each([en, ar])('only renders the structured study for a supported project',
   expect(container.querySelector('details')).toHaveAttribute('open');
   expect(screen.getByText('MySQL')).toHaveAttribute('dir', 'ltr');
   expect(screen.getByText(locale.engineering.aarc.evidence)).toBeInTheDocument();
+  rerender(<EngineeringStudy project={{ slug: 'dorina-pro' }} t={t} />);
+  expect(screen.getByText('localStorage')).toHaveAttribute('dir', 'ltr');
+  expect(screen.getByText(locale.engineering['dorina-pro'].decisions)).toBeInTheDocument();
   rerender(<EngineeringStudy project={{ slug: 'shahm-law' }} t={t} />);
   expect(container).toBeEmptyDOMElement();
 });

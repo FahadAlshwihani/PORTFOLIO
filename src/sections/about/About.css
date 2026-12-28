@@ -94,15 +94,16 @@
 
 .profile-certification {
   display: grid;
-  grid-template-columns: clamp(3.625rem, 6vw, 5.25rem) minmax(0, 1fr);
+  grid-template-columns: clamp(3.8rem, 6.5vw, 5.6rem) minmax(0, 1fr);
   gap: clamp(.75rem, 1.5vw, 1.25rem);
-  align-items: center;
+  align-items: start;
   padding-block: .4rem;
   font-family: var(--font-heading);
   line-height: 1.5;
 }
 
 .profile-certification img { display: block; width: 100%; height: auto; }
+.profile-certification time { white-space: nowrap; }
 .profile-certification strong,
 .profile-certification span { display: block; overflow-wrap: anywhere; }
 .profile-certification strong { color: white; font-size: 1rem; }
@@ -303,4 +304,6 @@
 }
 .profile-credential-links { display: flex; flex-wrap: wrap; gap: .35rem .85rem; }
 .profile-credential-links a { color: #d9c4ff; text-underline-offset: .2em; }
+.profile-credential-links a { display: inline-flex; align-items: center; min-block-size: 33px; font-size: .85rem; }
+.profile-credential-links a:focus-visible { outline: 2px solid #d9c4ff; outline-offset: 3px; }
 #certifications { scroll-margin-block-start: 6rem; }

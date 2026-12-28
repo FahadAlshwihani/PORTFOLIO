@@ -1,5 +1,6 @@
 {
   "navigation": {
+    "headerLabel": "Main navigation",
     "home": "Home",
     "about": "About",
     "experience": "Experience",
@@ -30,12 +31,20 @@
       "production": "Nginx handles reverse proxying and static delivery, while Gunicorn serves the Django application on Linux.",
       "reliability": "Access is enforced at the API boundary. Shared permission policies scope records by role, and backend validation rejects invalid transitions.",
       "evidence": "Four role-specific dashboards share one deployed backend. The project walkthrough shows the shipped interface."
+    },
+    "dorina-pro": {
+      "flow": {"client": "Tournament interface", "rules": "Competition rules", "storage": "Saved tournament state"},
+      "problem": "League standings and knockout brackets follow different rules, but both need to stay consistent when a result changes.",
+      "solution": "The browser runs each competition format through a separate calculation path. Teams, fixtures, and results persist locally.",
+      "decisions": "Standings and advancement are derived from recorded results. Recomputing the views after an edit or reload avoids keeping a second source of truth.",
+      "production": "The app is deployed as a static frontend. Tournament logic and saved state do not require a backend service."
     }
   },
   "commands": {
     "title": "Command palette", "search": "Search commands", "empty": "No matching commands.",
     "move": "select", "run": "run command",
     "labels": {
+      "home": "Go to home", "skills": "View technical skills", "whatsapp": "Open WhatsApp conversation",
       "whoami": "About Fahad", "projects": "View projects", "experience": "Work experience",
       "certifications": "Professional certifications", "cv": "Download résumé", "contact": "Get in touch",
       "github": "GitHub profile", "linkedin": "LinkedIn profile", "langAr": "Switch to Arabic",
@@ -49,22 +58,11 @@
   "hero": {
     "statement": "I build production-ready web applications and the infrastructure that powers them.",
     "availability": "Open to opportunities",
-    "terminal": {
-      "uptime": "Building production systems since 2024",
-      "connection": {
-        "connecting": "Connecting...",
-        "authenticating": "Authenticating...",
-        "authSuccess": "Authentication successful",
-        "establishing": "Establishing secure connection...",
-        "connected": "Connected."
-      },
-      "featuredProjects": {
-        "aarc": "AARC",
-        "shahm": "Shahm",
-        "tripsplit": "TripSplit",
-        "kneeguide": "KneeGuide"
-      }
-    },
+    "name": "Fahad Alshwihani",
+    "positioning": "Computer Engineer · Full-Stack Developer",
+    "flipLabel": "Flip Fahad’s card",
+    "hintFine": "Click to flip · Drag to interact",
+    "hintCoarse": "Tap to flip",
     "lanyard": {
       "name": "Fahad Al-Shwihani",
       "roleLine1": "Full-Stack Developer",

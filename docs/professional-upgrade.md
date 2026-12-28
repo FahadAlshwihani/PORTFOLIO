@@ -18,3 +18,13 @@ Stay on `feature/portfolio-professional-upgrade`. Reuse the existing development
 - Try an unknown path for the terminal 404. The app updates existing metadata tags; Apache still serves the SPA shell, so the client 404 UI is not an HTTP 404 and crawlers that do not execute JS receive the shared default metadata.
 
 The repository has no published contact email, so the palette does not invent one. AARC deliberately omits unsupported outcomes, specific authentication mechanisms, and private infrastructure details. Credential URLs and dates are supplied by the portfolio owner; no external verification service is called from the app.
+
+## Phase two
+
+Baseline from `fd83573`: 28 tests; gzipped main JS 449.62 kB and CSS 14.46 kB. The fixed header now exposes one Menu trigger for the native command dialog. Home, Skills and the existing WhatsApp destination were added to the registry before removing the legacy GSAP menu and active-section observer. GSAP remains in use by Contact.
+
+The Hero keeps the existing Three.js renderer, card faces, materials, solver and Silk background. A bounded card stage separates the canvas from the visible H1 and supporting text. Pointer type controls whether a gesture may grab the solver: mouse and pen may drag, touch may only tap. Movement, cancellation and long presses reject flips. Enter and Space activate the same face state. Reduced motion uses a direct orientation change. With no usable WebGL context the retained poster shows the front only.
+
+Thmanyah remains the local Arabic system. Its existing display/sans/serif hierarchy and shaping were reviewed in Chromium. IBM Plex Sans Arabic would be a sensible neutral UI alternative and Readex Pro a more geometric one, but neither was installed or rendered side-by-side; there was no measured benefit to adding assets or changing the established metrics. Commands and credentials keep LTR isolation while Arabic Contact output uses the local content face instead of inherited monospace tracking.
+
+Dorina Pro now uses the same optional engineering disclosure as AARC. It documents the already-described browser-only competition logic, derived standings and local persistence, without new metrics. The canonical project routes, sitemap entries and Apache SPA fallback are unchanged. Unknown application routes still display the client terminal 404 without changing the HTTP status of the shared shell.

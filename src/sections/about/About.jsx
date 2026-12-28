@@ -55,9 +55,9 @@ const Profile = () => {
                 <li key={name} className="profile-certification">
                   {badge && <img src={badge} alt="" width="600" height="600" loading="lazy" />}
                   <div>
-                    <strong><bdi lang="en">{name}</bdi></strong>
-                    {issuer && <span><bdi lang="en">{issuer}</bdi></span>}
-                    {exam && <span>{t('profile.certifications.exam')} <bdi>{exam}</bdi></span>}
+                    <strong><bdi lang="en" dir="ltr">{name}</bdi></strong>
+                    {issuer && <span><bdi lang="en" dir="ltr">{issuer}</bdi></span>}
+                    {exam && <span>{t('profile.certifications.exam')} <bdi lang="en" dir="ltr">{exam}</bdi></span>}
                     {issued && <span>{t('profile.certifications.issued')} <time dateTime={issued}>{formatDate(issued)}</time></span>}
                     {expires && <span>{t('profile.certifications.expires')} <time dateTime={expires}>{formatDate(expires)}</time></span>}
                     <div className="profile-credential-links">
