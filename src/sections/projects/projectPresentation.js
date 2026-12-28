@@ -2,16 +2,16 @@ const covers = require.context('../../assets/project-showcase', false, /\.webp$/
 
 // Presentation only. Localized content and original media live in their existing sources.
 const palettes = {
-  aarc: ['#0c202d', '#87c5e6', 1],
-  'shahm-law': ['#251b16', '#e3c5a0', 1],
-  kneeguide: ['#112824', '#8ce2d3', 0.96],
-  tripsplit: ['#12291f', '#a0e7b8', 1],
-  'dorina-pro': ['#1e2814', '#cee695', 1],
-  'student-results': ['#271b33', '#d8b4ef', 0.94],
-  terhal: ['#302019', '#f1b894', 1],
-  oqol: ['#142629', '#a3ded2', 0.95],
-  codeduo: ['#1d1b30', '#b8aefc', 1],
-  social: ['#261939', '#d2bafa', 0.97],
+  aarc: ['#14251e', '#a9d7be', 1], // Green accents in the recruitment interface.
+  'shahm-law': ['#2b2018', '#e5cbb0', 1], // Amber lights and grayscale architecture.
+  kneeguide: ['#151d35', '#b1c5f4', 0.96], // Indigo clinical UI.
+  tripsplit: ['#191936', '#c6c4fb', 1], // Indigo form controls.
+  'dorina-pro': ['#102530', '#9dd9ed', 1], // Cyan scoreboard elements.
+  'student-results': ['#1c1835', '#c7c4ef', 0.94], // Violet page and cool teal lighting.
+  terhal: ['#2d1d17', '#efc2a8', 1], // Terracotta accents.
+  oqol: ['#312219', '#eac2a5', 0.95], // Copper typography and artwork.
+  codeduo: ['#251b36', '#ddbae9', 1], // Magenta accents on violet.
+  social: ['#2d1930', '#ebc1e3', 0.97], // Orchid and plum link hub.
 };
 
 const artwork = Object.fromEntries(covers.keys().map((key) => {

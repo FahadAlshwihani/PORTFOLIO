@@ -1,16 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import useInViewport from '../../hooks/useInViewport';
 import { usePerformanceTier } from '../../hooks/usePerformanceTier';
 import { registerSharedFrame } from '../../hooks/useSharedRAF';
 import { createLiquidRenderer } from './liquidRenderer';
+import { atmosphereBackground } from './liquidAtmosphere';
 import { swipeDirection, wrapProjectIndex } from './projectNavigation';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const interactive = 'a,button,input,select,textarea,[contenteditable]';
+const titleFactor = (title) => Math.max(.53, Math.min(1, 13 / Math.max(1, Array.from(title).length)));
 
 function idle(callback) {
   if (window.requestIdleCallback) {
-    const id = window.requestIdleCallback(callback);
+  const id = window.requestIdleCallback(callback, { timeout: 250 });
     return () => window.cancelIdleCallback(id);
   }
   const id = window.setTimeout(callback, 80);
@@ -31,7 +33,9 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     const root = host.current;
     const surface = canvas.current;
     const images = new Map();
-    let renderer, metrics, work, stopFrame, gesture, transition;
+    let renderer, metrics, work, stopFrame, gesture, transition, pending, handoff;
+    let queuedStep = 0;
+    let preparing = false;
     let failed = false;
     let disposed = false;
     let lost = false;
@@ -42,33 +46,44 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     const stop = () => {
       stopFrame?.();
       stopFrame = undefined;
-      showCanvas(false);
     };
     let layoutVersion = 0;
     const keyFor = (slide) => `${layoutVersion}|${slide.title}|${slide.image}`;
     const at = (i) => wrapProjectIndex(i, latest.current.slides.length);
     const reset = () => {
-      gesture = transition = undefined;
+      gesture = transition = pending = handoff = undefined;
+      queuedStep = 0;
       progress = 0;
       stop();
+      showCanvas(false);
     };
 
     function measure() {
+      // Keep the bitmap and its reference geometry intact during a gesture.
+      // The canvas scales with CSS until the committed DOM can take over.
+      if (transition || gesture || handoff) return;
       const { clientWidth: width, clientHeight: height } = root;
       if (!width || !height) return;
       const { quality, dir } = latest.current;
       const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr, 1.25,
         Math.sqrt((width < 768 ? 440000 : 900000) / (width * height)));
-      const style = getComputedStyle(root);
-      const next = { width, height, dir, font: style.getPropertyValue('--font-display').trim() || 'serif',
-        fontSize: Math.min(width * .144, height * .24, 200),
-        titleY: height * (width <= 700 ? .38 : .28), imageY: height * (width <= 700 ? .55 : .59),
-        artSize: Math.min(width * (width <= 700 ? 1.04 : .82), window.innerHeight * 1.14),
+      const title = root.querySelector('.liquid-project-title');
+      const stage = root.querySelector('.showcase-art-frame');
+      const titleStyle = getComputedStyle(title);
+      const bounds = root.getBoundingClientRect();
+      const titleBounds = title.getBoundingClientRect();
+      const artBounds = stage.getBoundingClientRect();
+      const next = { width, height, dir, font: titleStyle.fontFamily,
+        fontSize: Math.round(parseFloat(titleStyle.fontSize) / titleFactor(latest.current.slides[latest.current.index].title) * 100) / 100,
+        titleWidth: titleBounds.width,
+        titleHeight: titleBounds.height,
+        titleY: titleBounds.top - bounds.top + titleBounds.height / 2,
+        imageY: artBounds.top - bounds.top + artBounds.height / 2,
+        artWidth: artBounds.width, artHeight: artBounds.height,
         pixelsWide: Math.max(1, Math.floor(width * dpr)), pixelsHigh: Math.max(1, Math.floor(height * dpr)) };
       if (metrics && Object.keys(next).every(key => metrics[key] === next[key])) return;
       metrics = next;
       layoutVersion += 1;
-      reset();
       prepare();
     }
 
@@ -78,24 +93,26 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       const request = { image };
       images.set(slide.id, request);
       image.decoding = 'async';
-      image.onload = () => {
+      image.onload = async () => {
+        try { await image.decode?.(); } catch { /* onload still supplies a usable image. */ }
         if (!disposed && images.get(slide.id) === request) { request.ready = true; prepare(); }
       };
       image.onerror = () => {
         if (disposed || images.get(slide.id) !== request) return;
         if (slide.preview && image.getAttribute('src') !== slide.preview) image.src = slide.preview;
+        else { request.failed = true; prepare(); }
       };
       image.src = slide.image;
     }
 
     function prepare() {
-      if (work || disposed || lost || failed || !metrics || document.hidden ||
+      if (work || preparing || disposed || lost || failed || !metrics || document.hidden ||
           !latest.current.near || latest.current.quality.reducedMotion ||
           latest.current.quality.tier === 'very-low') return;
       work = idle(async () => {
         work = undefined;
         const { slides: items, index: current, near: close } = latest.current;
-        if (disposed || lost || !close || document.hidden || gesture || transition ||
+        if (disposed || lost || !close || document.hidden || transition || handoff ||
             latest.current.quality.reducedMotion || latest.current.quality.tier === 'very-low') return;
         if (!renderer) {
           const bounds = root.getBoundingClientRect();
@@ -109,65 +126,101 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
           images.delete(id);
         }
         nearby.forEach(preload);
+        if (pending && [items[current], items[at(current + pending.step)]].some(slide => images.get(slide.id)?.failed)) {
+          const { step } = pending;
+          pending = undefined;
+          commitSelection(at(current + step));
+          return;
+        }
         if (!renderer && images.get(items[current].id)?.ready) {
           try { renderer = createLiquidRenderer(surface); } catch { /* DOM remains interactive. */ }
-          if (!renderer) { failed = true; return; }
+          if (!renderer) {
+            failed = true;
+            if (pending) commitSelection(at(current + pending.step));
+            pending = undefined;
+            return;
+          }
         }
         if (!renderer) return;
         renderer.retain(ids);
-        const pending = nearby.find(slide => images.get(slide.id)?.ready && !renderer.has(slide.id, keyFor(slide)));
-        if (!pending) return;
+        if (pending && pairReady(current, at(current + pending.step))) {
+          const action = pending;
+          pending = undefined;
+          go(action.step, true, action.speed);
+          return;
+        }
+        const nextTexture = nearby.find(slide => images.get(slide.id)?.ready && !renderer.has(slide.id, keyFor(slide)));
+        if (!nextTexture) return;
         const localMetrics = metrics;
-        try { await document.fonts?.load(`700 ${localMetrics.fontSize}px ${localMetrics.font}`, pending.title); } catch { /* Use the resolved fallback font. */ }
+        preparing = true;
+        try { await document.fonts?.load(`700 ${localMetrics.fontSize}px ${localMetrics.font}`, nextTexture.title); } catch { /* Use the resolved fallback font. */ }
+        preparing = false;
         if (disposed || lost || !renderer || !latest.current.near || document.hidden ||
-            gesture || transition || localMetrics !== metrics || latest.current.slides !== items ||
-            latest.current.index !== current) return;
+            transition || handoff || localMetrics !== metrics || latest.current.slides !== items ||
+            latest.current.index !== current) { prepare(); return; }
         work = idle(() => {
           work = undefined;
-          if (disposed || lost || !renderer || !latest.current.near || document.hidden || gesture || transition ||
+          if (disposed || lost || !renderer || !latest.current.near || document.hidden || transition || handoff || gesture?.visual ||
               latest.current.quality.reducedMotion || latest.current.quality.tier === 'very-low' ||
-              metrics !== localMetrics || latest.current.slides !== items || latest.current.index !== current) return;
+              metrics !== localMetrics || latest.current.slides !== items || latest.current.index !== current) {
+            if (!gesture?.visual) prepare();
+            return;
+          }
           if (surface.width !== metrics.pixelsWide) surface.width = metrics.pixelsWide;
           if (surface.height !== metrics.pixelsHigh) surface.height = metrics.pixelsHigh;
           try {
-            renderer.prepare(pending, images.get(pending.id).image, metrics, keyFor(pending));
+            renderer.prepare(nextTexture, images.get(nextTexture.id).image, {
+              ...metrics, fontSize: metrics.fontSize * titleFactor(nextTexture.title),
+            }, keyFor(nextTexture));
             prepare();
           } catch {
             renderer.dispose();
             renderer = undefined;
             failed = true;
+            if (pending) commitSelection(at(current + pending.step));
+            pending = undefined;
           }
         });
       });
     }
 
+    function pairReady(from, to) {
+      const items = latest.current.slides;
+      return Boolean(renderer && metrics &&
+        [items[from], items[to]].every(slide => renderer.has(slide.id, keyFor(slide))));
+    }
+
     function draw(from, to, amount, speed, direction) {
       const items = latest.current.slides;
-      if (!drawing() || !renderer || !metrics ||
-          ![items[from], items[to]].every(slide => renderer.has(slide.id, keyFor(slide)))) return false;
+      if (!drawing() || !pairReady(from, to)) return false;
       const ok = renderer.draw(items[from].id, items[to].id, amount, speed, pointerY, direction);
-      showCanvas(ok && amount > 0 && amount < 1);
+      if (ok) showCanvas(true);
       return ok;
     }
 
-    function go(step, commit = true) {
-      if (!step || !latest.current.slides.length) { reset(); prepare(); return; }
-      const { index, dir: direction, onChange: select } = latest.current;
-      const from = transition?.to ?? index;
+    function go(step, commit = true, releaseSpeed = 0) {
+      if (!step || !latest.current.slides.length) { reset(); measure(); prepare(); return; }
+      const { index, dir: direction } = latest.current;
+      const from = index;
       const to = at(from + step);
-      if (transition) {
-        reset();
-        if (commit) select(to);
-        prepare();
+      if (transition || handoff || pending || gesture) {
+        if (commit) queuedStep = clamp(queuedStep + step, -3, 3);
         return;
       }
       const sign = step * (direction === 'rtl' ? -1 : 1);
-      const start = progress;
+      const start = surface.hidden ? 0 : progress;
       stop();
-      if (!draw(from, to, start, 0, sign)) {
-        reset();
-        if (commit) select(to);
+      const needsTexture = drawing() && !failed && !lost && metrics &&
+        Boolean(latest.current.slides[from].image && latest.current.slides[to].image) &&
+        latest.current.quality.tier !== 'very-low';
+      if (commit && needsTexture && !pairReady(from, to)) {
+        pending = { step, speed: releaseSpeed };
         prepare();
+        return;
+      }
+      if (!draw(from, to, start, releaseSpeed, sign)) {
+        if (commit) commitSelection(to);
+        else { reset(); prepare(); }
         return;
       }
       let began;
@@ -175,20 +228,62 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       stopFrame = registerSharedFrame((now) => {
         began ??= now;
         const t = clamp((now - began) / (commit ? 570 : 280), 0, 1);
-        const ease = t * t * (3 - 2 * t);
         const finish = commit ? 1 : 0;
+        const duration = commit ? .57 : .28;
+        const slope = finish === start ? 0 : clamp(releaseSpeed * duration / (finish - start), 0, 2);
+        const ease = t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2;
         const frame = start + (finish - start) * ease;
-        if (t >= 1 || !draw(from, to, frame, (finish - start) * 6 * t * (1 - t), sign)) {
-          reset();
-          if (commit) select(to);
-          prepare();
+        const speed = (finish - start) * (6 * t * (1 - t) + slope * (1 - t) * (1 - 3 * t)) / duration;
+        if (!draw(from, to, frame, speed, sign)) {
+          stop();
+          transition = undefined;
+          if (commit) commitSelection(to);
+          else { reset(); prepare(); }
+        } else if (t >= 1) {
+          stop();
+          transition = undefined;
+          progress = 0;
+          if (commit) {
+            commitSelection(to, true);
+          } else {
+            showCanvas(false);
+            measure();
+            prepare();
+          }
         }
       });
     }
 
+    function commitSelection(to, retainEndpoint = false) {
+      if (!retainEndpoint) showCanvas(false);
+      progress = 0;
+      handoff = { to, retainEndpoint };
+      latest.current.onChange(to);
+    }
+
+    function completeHandoff() {
+      const token = handoff;
+      if (!token || token.to !== latest.current.index) return;
+      const image = root.querySelector('.liquid-artwork');
+      const finish = () => {
+        if (disposed || handoff !== token) return;
+        handoff = undefined;
+        showCanvas(false);
+        measure();
+        if (queuedStep) {
+          const step = Math.sign(queuedStep);
+          queuedStep -= step;
+          go(step);
+        } else prepare();
+      };
+      if (!token.retainEndpoint || !image || (image.complete && image.naturalWidth)) finish();
+      else if (image.decode) image.decode().then(finish, finish);
+      else finish();
+    }
+
     function down(event) {
       if (event.button !== 0 || event.isPrimary === false || event.target.closest(interactive) || gesture) return;
-      if (transition) return;
+      if (transition || handoff || pending) return;
       const bounds = root.getBoundingClientRect();
       gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, bounds, axis: null, step: 0, speed: 0, time: event.timeStamp };
     }
@@ -210,18 +305,35 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       if (!stopFrame && drawing()) stopFrame = registerSharedFrame(() => {
         stopFrame?.();
         stopFrame = undefined;
-        if (!gesture?.step) { showCanvas(false); return; }
+        if (!gesture) return;
         const from = latest.current.index;
-        if (!draw(from, at(from + gesture.step), progress, gesture.speed, gesture.step * direction)) showCanvas(false);
+        if (!gesture.step) {
+          if (gesture.visual) {
+            draw(from, from, 0, 0, direction);
+            gesture.lastDrawn = undefined;
+          }
+          return;
+        }
+        // A visible drag can reverse without crossing into an unprepared texture.
+        if (!gesture.visual && ![at(from - 1), at(from + 1)].every(index => pairReady(from, index))) return;
+        gesture.visual = draw(from, at(from + gesture.step), progress, gesture.speed, gesture.step * direction);
+        if (gesture.visual) gesture.lastDrawn = { progress, speed: gesture.speed, step: gesture.step, pointerY };
       });
     }
     function up(event) {
       if (gesture?.id !== event.pointerId) return;
-      const { x, y, bounds, step, axis } = gesture;
+      const { x, y, bounds, step, axis, speed, lastDrawn } = gesture;
       gesture = undefined;
       if (root.hasPointerCapture?.(event.pointerId)) root.releasePointerCapture(event.pointerId);
       const advance = axis === 'x' && swipeDirection(event.clientX - x, event.clientY - y, bounds.width, event.type !== 'pointerup');
-      go(step, Boolean(advance));
+      const match = lastDrawn && lastDrawn.step === step;
+      if (match) {
+        progress = lastDrawn.progress;
+        pointerY = lastDrawn.pointerY;
+      } else if (!surface.hidden) {
+        progress = 0;
+      }
+      go(step, Boolean(advance), match ? lastDrawn.speed : speed);
     }
     function lostContext(event) {
       event.preventDefault();
@@ -232,8 +344,8 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     }
     function restored() { lost = false; prepare(); }
     function refresh() {
-      if (!drawing() && (gesture || transition)) {
-        const destination = transition?.to;
+      if (!drawing() && (gesture || transition || pending || handoff)) {
+        const destination = transition?.to ?? (pending ? at(latest.current.index + pending.step) : undefined);
         reset();
         if (destination !== undefined && destination !== latest.current.index) latest.current.onChange(destination);
       }
@@ -241,6 +353,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     }
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     resize?.observe(root);
+    resize?.observe(root.querySelector('.showcase-art-frame'));
     if (!resize) window.addEventListener('resize', measure);
     const downEvents = [['pointerdown', down], ['pointermove', move], ['pointerup', up],
       ['pointercancel', up], ['lostpointercapture', up]];
@@ -248,7 +361,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     surface.addEventListener('webglcontextlost', lostContext);
     surface.addEventListener('webglcontextrestored', restored);
     document.addEventListener('visibilitychange', refresh);
-    controls.current = { go, refresh, measure };
+    controls.current = { go, refresh, measure, completeHandoff };
     measure();
     return () => {
       disposed = true;
@@ -268,23 +381,27 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
 
   useEffect(() => { controls.current?.refresh(); }, [near, visible, index, slides]);
   useEffect(() => { controls.current?.measure(); }, [quality.dpr, quality.reducedMotion, dir]);
+  useLayoutEffect(() => { controls.current?.completeHandoff(); }, [index]);
   const slide = slides[index];
   return (
     <div ref={host} className="liquid-showcase" dir={dir} role="region" aria-label={label} tabIndex={0}
-      style={{ '--slide-bg': slide.background, '--slide-ink': slide.color, '--art-scale': slide.scale }}
+      style={{ '--slide-atmosphere': atmosphereBackground(slide.background), '--slide-ink': slide.color, '--art-scale': slide.scale }}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest(interactive)) return;
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
         controls.current?.go((event.key === 'ArrowRight' ? 1 : -1) * (dir === 'rtl' ? -1 : 1));
       }}>
-      {children((step) => controls.current?.go(step), <h3 className="liquid-project-title" dir="auto">{slide.title}</h3>)}
-      {slide.image && <img key={slide.id} className="liquid-artwork" src={slide.image} loading="lazy" decoding="async"
+      {children((step) => controls.current?.go(step),
+        <h3 className="liquid-project-title" dir="auto" style={{ '--title-factor': titleFactor(slide.title) }}>{slide.title}</h3>,
+        <div className="showcase-art-frame">
+      {slide.image && <img key={slide.id} className="liquid-artwork" src={slide.image} loading={near ? 'eager' : 'lazy'} decoding="async"
         alt="" draggable={false} onError={(event) => {
           const image = event.currentTarget;
           if (slide.preview && image.getAttribute('src') !== slide.preview) image.src = slide.preview;
           else image.style.visibility = 'hidden';
         }} />}
+        </div>)}
       <canvas ref={canvas} className="liquid-showcase-canvas" aria-hidden="true" hidden />
     </div>
   );

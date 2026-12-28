@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import Projects from './Projects';
 import en from '../../i18n/locales/en.json';
@@ -40,6 +40,19 @@ function Tree({ restore = false }) {
 
 beforeEach(() => { sessionStorage.clear(); mockLanguage = 'en'; });
 
+const revealTargets = new Map();
+const originalObserver = window.IntersectionObserver;
+beforeAll(() => {
+  window.IntersectionObserver = class {
+    constructor(callback, { threshold }) {
+      this.callback = Array.isArray(threshold) ? callback : null;
+    }
+    observe(target) { if (this.callback) revealTargets.set(target, this.callback); }
+    unobserve(target) { revealTargets.delete(target); }
+  };
+});
+afterAll(() => { window.IntersectionObserver = originalObserver; });
+
 test('all project records and locale ordering remain aligned', () => {
   for (const locale of [en, ar]) {
     expect(locale.projects.items.map(item => item.slug)).toEqual(catalog);
@@ -68,6 +81,24 @@ test('language changes preserve selection and RTL keyboard navigation', () => {
   expect(screen.getByRole('link', { name: /استكشف المشروع/ })).toHaveAttribute('href', '/projects/shahm-law');
   fireEvent.keyDown(screen.getByRole('region', { name: 'عارض المشاريع المختارة' }), { key: 'ArrowLeft' });
   expect(screen.getByRole('link', { name: /استكشف المشروع/ })).toHaveAttribute('href', '/projects/kneeguide');
+});
+
+test('the section reveal reverses without remounting the carousel or resetting the selected project', () => {
+  const { container } = render(<Tree />);
+  const section = container.querySelector('.projects-section');
+  const canvas = section.querySelector('canvas');
+  const reveal = (isIntersecting, intersectionRatio) => act(() => {
+    revealTargets.get(section)([{ target: section, isIntersecting, intersectionRatio }]);
+  });
+  reveal(true, .2);
+  expect(section).toHaveClass('is-visible');
+  fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
+  reveal(false, 0);
+  expect(section).not.toHaveClass('is-visible');
+  reveal(true, .2);
+  expect(section).toHaveClass('is-visible');
+  expect(section.querySelector('canvas')).toBe(canvas);
+  expect(screen.getByRole('link', { name: 'Explore project' })).toHaveAttribute('href', '/projects/shahm-law');
 });
 
 test('a failed cover does not break project browsing', () => {

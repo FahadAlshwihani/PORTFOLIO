@@ -158,6 +158,7 @@
     "subtitle": "A deep dive into the systems I've engineered from backend architecture to live production deployments.",
     "carouselLabel": "Selected projects carousel",
     "showcaseCounter": "{{current}} / {{total}}",
+    "showcaseHint": "Drag or swipe to explore",
     "exploreProject": "Explore project",
     "backToProjects": "Back to projects",
     "videoError": "The showcase video could not be played here.",

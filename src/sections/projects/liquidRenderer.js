@@ -1,4 +1,5 @@
 /*! LiquidDrag lens adapted from React Bits (David Haz). See ReactBits-LICENSE.md. */
+import { paintAtmosphere } from './liquidAtmosphere';
 const vertex = `#version 300 es
 out vec2 uv;
 void main() {
@@ -23,7 +24,8 @@ vec3 layer(sampler2D tex, vec2 p, float split) {
 }
 void main() {
   vec2 coordinate = vec2(direction > 0. ? uv.x : 1. - uv.x, uv.y);
-  float amount = smoothstep(0., .18, min(progress, 1. - progress));
+  float interior = smoothstep(.04, .18, min(uv.y, 1. - uv.y));
+  float amount = interior * smoothstep(0., .18, min(progress, 1. - progress));
   float speed = clamp(velocity, -3., 3.);
   float y = uv.y - pointerY;
   float bow = bell(y * 3.45);
@@ -36,7 +38,7 @@ void main() {
   vec2 p = uv;
   p.x += direction * (x * 1.22 * lens - .004 * sin(x * 48.) * band + .012 * speed * band) * amount;
   p.y += (y * .023 * lens + .013 * sin(uv.y * 7.5 + x * 21.) * band) * amount;
-  float split = (.006 * lens + .0018 * band) * amount;
+  float split = (.004 * lens + .0012 * band) * amount;
   float mixEdge = smoothstep(-.014, .014, d);
   vec3 color;
   if (mixEdge < 1.) color = layer(sceneA, p + vec2(direction * progress * .055, 0.), split);
@@ -49,7 +51,7 @@ void main() {
   float gleam = .19 * bell(ridge * 63.) + .095 * bell(ridge * 34.);
   gleam += mix(.23, .035, glint) * bell((ridge + .083) * 90.);
   gleam += mix(.052, .223, glint) * bell((ridge - .134) * 92.);
-  color += amount * .72 * gleam * (1. - color * .62);
+  color += amount * .48 * gleam * (1. - color * .62);
   fragColor = vec4(color, 1.);
 }`;
 
@@ -71,7 +73,11 @@ function link(gl) {
 }
 
 export function createLiquidRenderer(canvas) {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+  // The last frame remains visible while React installs and decodes the
+  // settled artwork. Do not let the compositor discard it between draws.
+  const gl = canvas.getContext('webgl2', {
+    alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true,
+  });
   if (!gl) return null;
   const program = link(gl);
   if (!program) return null;
@@ -95,24 +101,37 @@ export function createLiquidRenderer(canvas) {
     retain(ids) { for (const id of cache.keys()) if (!ids.includes(id)) remove(id); },
     prepare(slide, image, metrics, key) {
       if (cache.has(slide.id)) remove(slide.id);
-      const { width, height, font, fontSize, titleY, imageY, artSize, dir } = metrics;
+      const { width, height, font, fontSize, titleY, titleWidth, titleHeight, imageY, artWidth, artHeight, dir } = metrics;
       buffer.width = canvas.width;
       buffer.height = canvas.height;
       ctx.scale(buffer.width / width, buffer.height / height);
-      ctx.fillStyle = slide.background;
-      ctx.fillRect(0, 0, width, height);
+      paintAtmosphere(ctx, width, height, slide.background);
       ctx.fillStyle = slide.color;
       ctx.font = `700 ${fontSize}px ${font}`;
       ctx.direction = dir;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(slide.title, width / 2, titleY, width * .91);
-      const side = artSize * slide.scale;
-      const ratio = Math.min(side / image.width, side / image.height);
+      let lines = [slide.title];
+      const lineHeight = fontSize * 1.08;
+      if (lineHeight * 2 <= titleHeight && ctx.measureText(slide.title).width > titleWidth) {
+        const words = slide.title.split(' ');
+        let best = Infinity;
+        for (let i = 1; i < words.length; i++) {
+          const candidate = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+          const longest = Math.max(...candidate.map(line => ctx.measureText(line).width));
+          if (longest < best) {
+            best = longest;
+            lines = candidate;
+          }
+        }
+      }
+      lines.forEach((line, i) => ctx.fillText(line, width / 2,
+        titleY + (i - (lines.length - 1) / 2) * lineHeight, titleWidth));
+      const ratio = Math.min(artWidth / image.width, artHeight / image.height) * slide.scale;
       const w = image.width * ratio, h = image.height * ratio;
       ctx.drawImage(image, (width - w) / 2, imageY - h / 2, w, h);
       const texture = gl.createTexture();
-      if (!texture) return;
+      if (!texture) throw new Error('LiquidDrag texture allocation failed');
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import Reveal from '../../components/ui/Reveal/Reveal';
 import { getProjectMedia, getProjectImageAlt } from './projectMedia';
 import { projectPath, rememberProject, wrapProjectIndex } from './projectNavigation';
 import './Projects.css';
@@ -130,11 +131,11 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
     <main className="project-case-page">
       <article className="project-case">
         {back}
-            <header className="project-case-header">
+            <Reveal as="header" preset="title" className="project-case-header projects-reveal">
               <h1 id="project-case-title" className="project-case-title" tabIndex={-1}>{project.title}</h1>
               {project.subtitle && <p className="project-case-subtitle">{project.subtitle}</p>}
               {project.badge && <span className="project-case-badge">{project.badge}</span>}
-            </header>
+            </Reveal>
 
             {media.type === 'video' && (
               <div className="project-case-media-block">
@@ -192,19 +193,21 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
               </div>
             )}
 
+            <div className="project-case-body">
+              <div className="project-case-narrative">
             {overviewSegments.length > 0 && (
-              <section className="project-case-section">
+              <Reveal as="section" preset="paragraph" className="project-case-section projects-reveal">
                 <h2 className="project-case-heading">{t('projects.overviewLabel')}</h2>
                 <p className="project-case-overview">
                   {overviewSegments.map((seg, i) => (
                     <span key={i} className={seg.h ? 'project-case-highlight' : undefined}>{seg.t}</span>
                   ))}
                 </p>
-              </section>
+              </Reveal>
             )}
 
             {architectureRows.length > 0 && (
-              <section className="project-case-section">
+              <Reveal as="section" preset="card" className="project-case-section projects-reveal">
                 <h2 className="project-case-heading">{t('projects.architectureLabel')}</h2>
                 <div className="project-case-architecture">
                   {architectureRows.map((row) => (
@@ -214,7 +217,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
                     </div>
                   ))}
                 </div>
-              </section>
+              </Reveal>
             )}
 
             {project.highlights?.length > 0 && (
@@ -244,15 +247,17 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
               </section>
             )}
 
+              </div>
+              <div className="project-case-support">
             {project.tags?.length > 0 && (
-              <section className="project-case-section">
+              <Reveal as="section" preset="card" className="project-case-section projects-reveal">
                 <h2 className="project-case-heading">{t('projects.technologiesLabel')}</h2>
                 <div className="project-case-tech-grid">
                   {project.tags.map((tag, i) => (
                     <span className="project-case-chip" key={i}>{tag}</span>
                   ))}
                 </div>
-              </section>
+              </Reveal>
             )}
 
             {gallery.length > 0 && (media.type === 'video' || gallery.length > 1) && (
@@ -310,6 +315,8 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
                 )}
               </div>
             </section>
+              </div>
+            </div>
         <nav className="project-case-pagination" aria-label={t('projects.carouselLabel')}>
           {previous}
           {next}

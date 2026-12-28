@@ -15,11 +15,15 @@ test('evicts stale textures and releases the program and remaining textures', ()
     createTexture: () => ({}), bindTexture: jest.fn(), texParameteri: jest.fn(), texImage2D: jest.fn(),
     deleteTexture: jest.fn(), deleteProgram: jest.fn(),
   };
-  const ctx = { scale: jest.fn(), fillRect: jest.fn(), fillText: jest.fn(), drawImage: jest.fn() };
+    const gradient = { addColorStop: jest.fn() };
+    const ctx = { scale: jest.fn(), fillRect: jest.fn(), fillText: jest.fn(), drawImage: jest.fn(),
+      save: jest.fn(), restore: jest.fn(), translate: jest.fn(),
+      createRadialGradient: () => gradient, createLinearGradient: () => gradient,
+      measureText: (text) => ({ width: text.length * 10 }) };
   const spy = jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
   try {
     const renderer = createLiquidRenderer({ width: 320, height: 440, getContext: () => gl });
-    const metrics = { width: 320, height: 440, font: 'serif', fontSize: 48, titleY: 150, imageY: 220, artSize: 280, dir: 'rtl' };
+    const metrics = { width: 320, height: 440, font: 'serif', fontSize: 48, titleY: 100, titleWidth: 300, imageY: 220, artWidth: 280, artHeight: 180, dir: 'rtl' };
     for (const id of ['aarc', 'shahm-law', 'kneeguide']) {
       renderer.prepare({ id, title: id, background: '#000', color: '#fff', scale: 1 }, { width: 300, height: 300 }, metrics, 'one');
     }
