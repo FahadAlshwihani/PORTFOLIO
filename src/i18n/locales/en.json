@@ -46,7 +46,7 @@
     "title": "Command palette", "search": "Search commands", "empty": "No matching commands.",
     "move": "select", "run": "run command",
     "labels": {
-      "home": "Go to home", "skills": "View technical skills", "whatsapp": "Open WhatsApp conversation",
+      "home": "Go to home", "skills": "View engineering capabilities", "whatsapp": "Find WhatsApp in Contact",
       "startProject": "Discuss a project",
       "copyPortfolio": "Copy portfolio URL", "copyGithub": "Copy GitHub URL", "copyLinkedin": "Copy LinkedIn URL", "copyCredential": "Copy credential verification URL",
       "whoami": "About Fahad", "projects": "View projects", "experience": "Work experience",
@@ -772,11 +772,16 @@
     },
     "business": {
       "title": "Business Systems & Automation",
-      "description": "Turn repeatable work into practical tools, such as calculating standings and organizing tournament stages."
+      "description": "Build practical tools for recurring work, such as publishing site content, tracking service requests, and managing email workflows."
     }
   },
   "clipboard": {"success":"Link copied.","failure":"Automatic copy was unavailable. Copy the link manually.","manual":"Link to copy manually"},
   "contact": {
+    "unified": {
+      "intro": "Have a project in mind or want to talk about a role? Start a project conversation on WhatsApp, or reach me on LinkedIn about hiring or collaboration.",
+      "whatsapp": "Discuss a project · opens a draft",
+      "linkedin": "Hiring and professional collaboration"
+    },
     "projectInquiry": {"intro":"Have an idea or a project in mind? Let’s discuss what you need and how we can turn it into a technical solution.","title":"Discuss a project","message":"Hi Fahad, I have a project I'd like to discuss with you."},
     "intro": {
       "status": "Launching communication interface..."

@@ -16,6 +16,6 @@ test.each([['en', en], ['ar', ar]])('%s professional references use existing des
   const capabilities = screen.getByText(translation.capabilities.title).closest('section');
   const links = within(capabilities).getAllByRole('link');
   expect(links.map(link => link.getAttribute('href'))).toEqual([
-    '/projects/aarc', '/projects/aarc', '/projects/aarc', '/projects/dorina-pro',
+    '/projects/aarc', '/projects/aarc', '/projects/aarc', '/projects/shahm-law',
   ]);
 });

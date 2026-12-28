@@ -12,7 +12,7 @@ export const commands = [
   { id: 'startProject', name: 'start-project', aliases: ['freelance', 'collaboration', 'مشروع', 'تعاون', 'عمل حر'], section: 'contact' },
   { id: 'github', aliases: ['git', 'repositories'], external: professionalLinks.github },
   { id: 'linkedin', aliases: ['social', 'network'], external: professionalLinks.linkedin },
-  { id: 'whatsapp', aliases: ['chat', 'message'], external: professionalLinks.whatsapp },
+  { id: 'whatsapp', aliases: ['chat', 'message', 'واتساب'], section: 'contact-whatsapp' },
   { id: 'copyPortfolio', name: 'copy portfolio', aliases: ['نسخ الموقع'], copy: portfolioOrigin },
   { id: 'copyGithub', name: 'copy github', aliases: ['نسخ جيت هب'], copy: professionalLinks.github },
   { id: 'copyLinkedin', name: 'copy linkedin', aliases: ['نسخ لينكدإن'], copy: professionalLinks.linkedin },

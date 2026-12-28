@@ -17,7 +17,7 @@ test('ranks aliases, fuzzy and Arabic queries and omits unknown destinations', (
   expect(matchCommands('email', t)).toEqual([]);
   expect(matchCommands('tools', t)[0].section).toBe('skills');
   expect(matchCommands('hero', t)[0].section).toBe('home');
-  expect(matchCommands('whatsapp', t)[0].external).toMatch(/^https:\/\/wa\.me\//);
+  expect(matchCommands('whatsapp', t)[0].section).toBe('contact-whatsapp');
 });
 
 test('ignores editable shortcuts, traps through native modal, filters, executes and restores focus', async () => {

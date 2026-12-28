@@ -8,7 +8,7 @@ const evidence = [
   ['web', 'React · Django · Django REST Framework', 'aarc', 'AARC'],
   ['backend', 'Python · Django REST Framework · MySQL', 'aarc', 'AARC'],
   ['deployment', 'Linux · Nginx · Gunicorn', 'aarc', 'AARC'],
-  ['business', null, 'dorina-pro', 'Dorina Pro'],
+  ['business', null, 'shahm-law', 'Shahm Law'],
 ];
 
 const diagrams = {
