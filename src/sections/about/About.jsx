@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { sectionDestination, sectionFocus } from '../../components/commands/commandRegistry';
-import { professionalLinks } from '../../app/professionalProfile';
+import { awsCredentialUrl, professionalLinks } from '../../app/professionalProfile';
 import { projectPath } from '../projects/projectNavigation';
 import Reveal from '../../components/ui/Reveal/Reveal';
 import awsBadge from '../../assets/images/aws-certified-cloud-practitioner.png';
@@ -14,7 +14,7 @@ const certifications = [{
   badge: awsBadge,
   issued: '2026-12-26',
   expires: '2029-12-26',
-  credentialUrl: 'https://www.credly.com/badges/6fcb1d2a-1bcd-4651-af5c-09f3a75eb7de/public_url',
+  credentialUrl: awsCredentialUrl,
   profileUrl: 'https://www.credly.com/users/fahad-alshwihani',
 }];
 

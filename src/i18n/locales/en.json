@@ -37,7 +37,8 @@
       "problem": "League standings and knockout brackets follow different rules, but both need to stay consistent when a result changes.",
       "solution": "The browser runs each competition format through a separate calculation path. Teams, fixtures, and results persist locally.",
       "decisions": "Standings and advancement are derived from recorded results. Recomputing the views after an edit or reload avoids keeping a second source of truth.",
-      "production": "The app is deployed as a static frontend. Tournament logic and saved state do not require a backend service."
+      "production": "The app is deployed as a static frontend. Tournament logic and saved state do not require a backend service.",
+      "evidence": "The existing project media shows league standings and knockout brackets. Saved tournaments are local to the browser, not synced to an account."
     }
   },
   "commands": {

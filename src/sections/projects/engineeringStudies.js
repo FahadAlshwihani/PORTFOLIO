@@ -11,6 +11,6 @@ export const engineeringStudies = {
   },
   'dorina-pro': {
     flow: [{ id: 'client', tech: 'SPA' }, { id: 'rules', tech: 'League · Knockout' }, { id: 'storage', tech: 'localStorage' }],
-    sections: ['problem', 'solution', 'decisions', 'production'],
+    sections: ['problem', 'solution', 'decisions', 'production', 'evidence'],
   },
 };

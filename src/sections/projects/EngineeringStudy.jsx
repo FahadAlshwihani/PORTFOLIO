@@ -8,6 +8,11 @@ export default function EngineeringStudy({ project, t }) {
   return <details id="engineering" className="engineering-study">
     <summary>{t('engineering.title')}</summary>
     <div className="engineering-content">
+      <div className="engineering-notes">
+        {['problem', 'solution'].map(key => <section key={key}>
+          <h2>{t(`engineering.sections.${key}`)}</h2><p>{copy(key)}</p>
+        </section>)}
+      </div>
       <figure>
         <figcaption>{t('engineering.diagram')}</figcaption>
         <ol className="engineering-flow">
@@ -20,9 +25,10 @@ export default function EngineeringStudy({ project, t }) {
         </ol>
       </figure>
       <div className="engineering-notes">
-        {study.sections.map(key => <section key={key}>
+        {study.sections.filter(key => key !== 'problem' && key !== 'solution').map(key => <section key={key}>
           <h2>{t(`engineering.sections.${key}`)}</h2><p>{copy(key)}</p>
         </section>)}
+        {project.status && <section><h2>{t('projects.statusLabel')}</h2><p>{project.status}</p></section>}
       </div>
     </div>
   </details>;
