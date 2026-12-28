@@ -1,5 +1,6 @@
 {
   "navigation": {
+    "skipContent": "Skip to main content",
     "headerLabel": "Main navigation",
     "home": "Home",
     "about": "About",

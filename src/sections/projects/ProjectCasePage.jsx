@@ -123,7 +123,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
   };
 
   return (
-    <main className="project-case-page">
+    <main id="main-content" tabIndex={-1} className="project-case-page">
       <article className="project-case">
         {back}
             <Reveal as="header" preset="title" className="project-case-header projects-reveal">

@@ -41,7 +41,7 @@ const Homepage = () => {
   }, [location, showcaseReturn]);
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       {/* Normal-flow sibling of #home — visually taller than Hero via a
           self-cancelling negative margin (see heroSilkTransition.css),
           not position:absolute, so it needs no positioned ancestor and

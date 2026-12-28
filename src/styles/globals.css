@@ -97,3 +97,10 @@ body.rtl {
   --font-editorial: var(--font-editorial-ar);
 
 }
+.site-skip-link {
+  position: fixed; inset-block-start: .75rem; inset-inline-start: .75rem;
+  transform: translateY(-200%); z-index: 10000;
+  padding: .65rem .9rem; color: #fff; background: #231730;
+  border: 2px solid #e1c5ff;
+}
+.site-skip-link:focus { transform: none; }
