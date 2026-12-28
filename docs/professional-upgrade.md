@@ -67,3 +67,34 @@ The original Muse recommendation document was not present in the repository or s
 | Project inquiry | Completed |
 | Canonical sharing and discoverability | Completed for sharing and localized metadata; optional llms.txt and FAQ skipped |
 | HTTP-level 404 | Deferred to Phase Six; client behavior preserved |
+
+## Phase six — local release review
+
+Baseline from a fresh production build on Phase Five HEAD: 428.72 kB main JS and 13.26 kB main CSS, gzip. Browser baseline at 390px: Capabilities started with 96px of padding; Projects measured full opacity at rest. The earlier dim transition was not reproduced as a stuck overlay. The known reveal gate and the existing black fade are distinct: the gate now activates at 6% on entry, retaining the exit hysteresis and the same LiquidDrag renderer. Capabilities starts at 56px on phones.
+
+The capabilities grid replaces dormant marquee styles with two asymmetric desktop rows, a tablet grid and a phone stack. Its diagrams are inline SVG and conceptual, not project topology. About consolidates repetitive sidebar rows and keeps references and the actual credential together. Case studies distinguish challenge and solution from architecture; Contact emphasizes the existing inquiry without changing its address or draft. There are no new assets, fonts, dependencies, timers or WebGL contexts. The Experience layout and approved Hero were left unchanged. The bilingual skip link focuses the current route's main landmark without changing the URL.
+
+Security review: the new links use existing route or public URL controls; new content is rendered as text, and no new clipboard action, external origin or unsafe HTML sink was introduced. The dependency audit reports 75 advisories (4 critical, 42 high, 18 moderate, 11 low). Critical entries are transitive: cross-spawn, proxy-addr, shell-quote and websocket-driver. Prioritize tracing build/dev-server reachability and replacing or updating the React Scripts toolchain on a separate branch. Direct React Router and i18next advisories also need patch-version review and browser regression testing. An advisory count is not proof of runtime exposure. No forced fixes were applied. The baseline emits about 12.1 MB of source maps; review disabling public publication or storing maps privately during deployment. This local refinement does not change production hosting.
+
+### Original Muse recommendations
+
+| # | Recommendation | Status |
+| --- | --- | --- |
+| 1 | Availability and response expectations | Partially completed — availability shown, no response promise |
+| 2 | Outcome-oriented Hero identity | Completed |
+| 3 | Intent-driven navigation | Completed |
+| 4 | Copyable terminal actions | Completed |
+| 5 | Ctrl/Cmd+K palette | Completed |
+| 6 | Interactive Whoami narrative | Completed |
+| 7 | Evidence-led project case studies | Completed for AARC and Dorina Pro |
+| 8 | Arabic typography and RTL | Completed in the implementation; physical-device review outstanding |
+| 9 | Engineering decision notes | Completed |
+| 10 | llms.txt and shareable project URLs | Partially completed — canonical sharing; optional file skipped |
+| 11 | Terminal 404 and concise FAQ | Partially completed — client fallback; FAQ skipped |
+| 12 | Truthful professional statistics | Intentionally skipped — qualitative evidence instead |
+
+Before production: test direct reloads of every sitemap route in staging, plus the legacy project query alias, an invalid slug, and an arbitrary unknown route. Confirm canonical and social metadata and the server response separately; the current Apache shell fallback can return 200 even when the SPA correctly renders its 404. Use a staged allowlist or server-rendered not-found response only after route compatibility is proven. Review the advisory paths and source-map publishing policy before approving release. Physical-device checklist: iPhone/iPad Safari and Android touch scrolling over the card, tap versus drag, hybrid input, palette keyboard and orientation, and representative GPU frame times.
+
+Final production build: 429.36 kB gzipped main JS (+645 B), 13.50 kB main CSS (+240 B); 42 tests across 13 suites passed. No Lighthouse or GPU timing is claimed.
+
+Chromium geometry checks found no document overflow across all 13 requested sizes plus 667 × 375, in both languages. Representative views were visually inspected, not every screen at every size. Local checks covered the AARC query alias and reload/canonical, both case-study routes, Arabic client 404/noindex, keyboard card flip, palette last command and Escape/focus restoration, skip navigation, and the WhatsApp draft link without sending. Full-page image/recording coverage, fresh hardware drag tests, browser clipboard failure, résumé download and native mobile interactions were not completed in this pass. See the existing local review instructions above.
