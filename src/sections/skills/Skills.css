@@ -224,3 +224,10 @@
     font-size: 1rem;
   }
 }
+.capability-list { list-style: none; margin: 2rem 0 0; padding: 0; text-align: start; }
+.capability-list li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 1rem; border-block-start: 1px solid #76639066; padding-block: 1.15rem; }
+.capability-index { color: #d0b4fc; font: .8rem/2 var(--font-mono); }
+.capability-list h3 { margin: 0; font-family: var(--font-heading); }
+.capability-list p { margin: .35rem 0; line-height: 1.7; }
+.capability-list a { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35rem; min-block-size: 44px; color: #ddc7ff; }
+.capability-list a:focus-visible { outline: 2px solid #ddc7ff; outline-offset: 3px; }

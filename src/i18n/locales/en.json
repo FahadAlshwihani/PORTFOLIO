@@ -73,11 +73,8 @@
   },
   "profile": {
     "eyebrow": "Profile",
-    "lede": "Computer Engineer & Full-Stack Developer",
-    "paragraphs": [
-      [{"t": "I’m a computer engineer working across full-stack development and IT infrastructure. I build React interfaces and REST APIs with Python, Django, and Django REST Framework, and design relational data models with PostgreSQL."}],
-      [{"t": "I deploy and maintain applications on Linux and manage the systems they run on. My focus is secure, scalable software that stays maintainable in production. I also hold the AWS Certified Cloud Practitioner credential."}]
-    ],
+    "lede": "I build solutions and manage the systems that power them.",
+    "paragraphs": [[{"t":"I’m Fahad, a Computer Engineer and Full-Stack Developer working across web applications, backend systems, and IT infrastructure."}],[{"t":"I focus on secure, scalable, and maintainable software, from system design and database architecture to deployment and production operations."}]],
     "certifications": {
       "title": "Professional Certifications",
       "exam": "Exam",
@@ -752,6 +749,26 @@
       "infrastructure": "Infrastructure",
       "itSystems": "IT & Systems",
       "iot": "Internet of Things (IoT)"
+    }
+  },
+  "capabilities": {
+    "title": "Engineering capabilities",
+    "evidence": "See it in practice:",
+    "web": {
+      "title": "Full-Stack Web Development",
+      "description": "Build responsive interfaces backed by the application services that support day-to-day work."
+    },
+    "backend": {
+      "title": "Backend Systems & APIs",
+      "description": "Design REST APIs and relational data models, with access organized around user roles."
+    },
+    "deployment": {
+      "title": "Infrastructure & Deployment",
+      "description": "Deploy applications on Linux, configure web servers, and maintain production environments."
+    },
+    "business": {
+      "title": "Business Systems & Automation",
+      "description": "Turn repeatable work into practical tools, such as calculating standings and organizing tournament stages."
     }
   },
   "contact": {

@@ -1,4 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { sectionDestination, sectionFocus } from '../../components/commands/commandRegistry';
+import { professionalLinks } from '../../app/professionalProfile';
+import { projectPath } from '../projects/projectNavigation';
 import Reveal from '../../components/ui/Reveal/Reveal';
 import awsBadge from '../../assets/images/aws-certified-cloud-practitioner.png';
 import './About.css';
@@ -23,7 +27,6 @@ const Profile = () => {
 
   const paragraphs = t('profile.paragraphs', { returnObjects: true });
   const specializationItems = t('profile.specialization.items', { returnObjects: true });
-  const techStackItems = t('profile.techStack.items', { returnObjects: true });
   const focusItems = t('profile.focus.items', { returnObjects: true });
 
   return (
@@ -46,6 +49,12 @@ const Profile = () => {
               ))}
             </p>
           ))}
+          <div className="profile-credential-links profile-references">
+            <Link to={sectionDestination('experience')} state={sectionFocus}><bdi dir="ltr">Flint Consulting</bdi></Link>
+            <Link to={projectPath('aarc')}><bdi dir="ltr">AARC</bdi></Link>
+            <Link to={sectionDestination('certifications')} state={sectionFocus}><bdi dir="ltr">AWS Certified Cloud Practitioner</bdi></Link>
+            <a href={professionalLinks.github} target="_blank" rel="noopener noreferrer"><bdi dir="ltr">GitHub</bdi></a>
+          </div>
           <section id="certifications" className="profile-certifications" aria-labelledby="profile-certifications-title">
             <h3 id="profile-certifications-title" className="profile-meta-label">
               {t('profile.certifications.title')}
@@ -81,15 +90,6 @@ const Profile = () => {
             <span className="profile-meta-label">{t('profile.specialization.label')}</span>
             <ul className="profile-meta-list">
               {specializationItems.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="profile-meta-row">
-            <span className="profile-meta-label">{t('profile.techStack.label')}</span>
-            <ul className="profile-meta-list">
-              {techStackItems.map((item, i) => (
                 <li key={i}>{item}</li>
               ))}
             </ul>
