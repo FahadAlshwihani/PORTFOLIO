@@ -394,7 +394,13 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
         controls.current?.go((event.key === 'ArrowRight' ? 1 : -1) * (dir === 'rtl' ? -1 : 1));
       }}>
       {children((step) => controls.current?.go(step),
-        <h3 className="liquid-project-title" dir="auto" style={{ '--title-factor': titleFactor(slide.title) }}>{slide.title}</h3>,
+        <div className="showcase-title-stack">
+          <h3 className="liquid-project-title" dir="auto" style={{ '--title-factor': titleFactor(slide.title) }}>{slide.title}</h3>
+          {slides.map(({ id, title }) => (
+            <span key={id} className="liquid-project-title showcase-title-sizer" dir="auto" aria-hidden="true"
+              style={{ '--title-factor': titleFactor(title) }}>{title}</span>
+          ))}
+        </div>,
         <div className="showcase-art-frame">
       {slide.image && <img key={slide.id} className="liquid-artwork" src={slide.image} loading={near ? 'eager' : 'lazy'} decoding="async"
         alt="" draggable={false} onError={(event) => {

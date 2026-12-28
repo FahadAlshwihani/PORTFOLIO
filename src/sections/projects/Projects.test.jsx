@@ -83,6 +83,16 @@ test('language changes preserve selection and RTL keyboard navigation', () => {
   expect(screen.getByRole('link', { name: /استكشف المشروع/ })).toHaveAttribute('href', '/projects/kneeguide');
 });
 
+test('uses one navigation pair and keeps sizing titles out of the accessibility tree', () => {
+  const { container } = render(<Tree />);
+  const controls = container.querySelector('.showcase-controls');
+  expect(controls.children[0]).toBe(screen.getByRole('button', { name: 'Previous project' }));
+  expect(controls.children[1]).toHaveClass('showcase-count--controls');
+  expect(controls.children[2]).toBe(screen.getByRole('button', { name: 'Next project' }));
+  expect(container.querySelectorAll('.showcase-title-sizer[aria-hidden="true"]')).toHaveLength(catalog.length);
+  expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+});
+
 test('the section reveal reverses without remounting the carousel or resetting the selected project', () => {
   const { container } = render(<Tree />);
   const section = container.querySelector('.projects-section');

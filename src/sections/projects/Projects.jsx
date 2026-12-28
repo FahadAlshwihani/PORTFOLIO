@@ -41,8 +41,11 @@ export default function Projects({ initialSlug }) {
           {title}
           <div className="showcase-stage">
             {artwork}
-            <button className="showcase-arrow showcase-arrow--previous" type="button" onClick={() => go(-1)} aria-label={t('projects.previousProject')}><PixelArrow /></button>
-            <button className="showcase-arrow showcase-arrow--next" type="button" onClick={() => go(1)} aria-label={t('projects.nextProject')}><PixelArrow /></button>
+            <div className="showcase-controls">
+              <button className="showcase-arrow showcase-arrow--previous" type="button" onClick={() => go(-1)} aria-label={t('projects.previousProject')}><PixelArrow /></button>
+              <bdi className="showcase-count showcase-count--controls" dir="ltr" aria-hidden="true">{counter}</bdi>
+              <button className="showcase-arrow showcase-arrow--next" type="button" onClick={() => go(1)} aria-label={t('projects.nextProject')}><PixelArrow /></button>
+            </div>
           </div>
           <div className="showcase-bottom">
             <div className="showcase-summary-stack">
