@@ -58,7 +58,10 @@ export default function CommandPalette({ onDismiss }) {
     onClick={event => { if (event.target === event.currentTarget) onDismiss(); }}>
     <div className="command-panel">
       <header><h2 id="command-title">{t('commands.title')}</h2>
-        <button type="button" onClick={() => onDismiss()} aria-label={t('navigation.close')}><kbd>Esc</kbd></button>
+        <button className="command-close" type="button" onClick={() => onDismiss()} aria-label={t('navigation.close')}>
+          <kbd aria-hidden="true">Esc</kbd>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path d="m4 4 10 10M14 4 4 14" stroke="currentColor" strokeWidth="1.5" /></svg>
+        </button>
       </header>
       <div className="command-input"><span aria-hidden="true" dir="ltr">$</span>
         <input ref={input} role="combobox" type="search" autoComplete="off" spellCheck={false} dir="auto"

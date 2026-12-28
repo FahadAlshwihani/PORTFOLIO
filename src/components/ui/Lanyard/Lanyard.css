@@ -44,9 +44,14 @@
   height: 100%;
 }
 
-.lanyard-wrapper[data-lanyard-cursor="grab"] { cursor: grab; }
-.lanyard-wrapper[data-lanyard-cursor="grabbing"] { cursor: grabbing; }
-.lanyard-wrapper[data-lanyard-cursor="pointer"] { cursor: pointer; }
+[data-lanyard-cursor="grab"] { cursor: grab; }
+[data-lanyard-cursor="grabbing"] { cursor: grabbing; }
+[data-lanyard-cursor="pointer"] { cursor: pointer; }
+.lanyard-wrapper:focus-visible { outline: none; }
+.lanyard-focus { display: none; position: absolute; z-index: 1; top: 0; left: 0; }
+.lanyard-wrapper[data-rendered]:focus-visible .lanyard-focus,
+.lanyard-wrapper:not([data-rendered]):focus-visible .lanyard-still { outline: 2px solid #d3bdff; outline-offset: 5px; border-radius: 6px; }
+.lanyard-wrapper[data-rendered]:focus-visible .lanyard-focus { display: block; }
 
 @media (max-height: 519px) {
   .lanyard-still { --card-height: min(38cqh, 50.625cqw); }

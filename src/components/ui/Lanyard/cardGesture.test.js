@@ -1,13 +1,13 @@
 import { canDragCard, movedPastTap, shouldFlipCard } from './cardGesture';
 
-test('only mouse and pen can drag, including on hybrid devices', () => {
+test('only mouse input can drag, including on hybrid devices', () => {
   expect(canDragCard('mouse', false)).toBe(true);
-  expect(canDragCard('pen', false)).toBe(true);
+  expect(canDragCard('pen', false)).toBe(false);
   expect(canDragCard('touch', false)).toBe(false);
   expect(canDragCard('mouse', true)).toBe(false);
 });
 
-test.each(['mouse', 'touch'])('%s flips only on a short, uncancelled press without travel', type => {
+test.each(['mouse', 'touch', 'pen'])('%s flips only on a short, uncancelled press without travel', type => {
   const start = { x: 10, y: 10, time: 10, type };
   const release = { type: 'pointerup', clientX: 12, clientY: 13 };
   expect(shouldFlipCard(start, release, 200)).toBe(true);

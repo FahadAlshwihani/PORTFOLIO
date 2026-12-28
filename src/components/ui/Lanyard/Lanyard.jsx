@@ -6,6 +6,7 @@ import { usePerformanceTier } from '../../../hooks/usePerformanceTier';
 import useInViewport from '../../../hooks/useInViewport';
 import { registerSharedFrame } from '../../../hooks/useSharedRAF';
 import { canDragCard, movedPastTap, shouldFlipCard } from './cardGesture';
+import { frameHeroCard, lanyardDpr, resistEdge } from './heroFraming';
 import { paintPersonalBack } from './paintPersonalBack';
 import * as THREE from 'three';
 
@@ -732,12 +733,16 @@ const Lanyard = ({
   interactive = true,
   flipLabel,
   hintId,
+  interactionRef,
+  frameRef,
   intro = true,
   className = '',
   style
 }) => {
   const containerRef = useRef(null);
   const flipRef = useRef(null);
+  const focusRef = useRef(null);
+  const interaction = useRef({ interactionRef, frameRef });
   const settingsRef = useRef(null);
   // Normalized alignment within the space left by the fitted image.
   const frontPosition = (frontImagePosition ?? [0.5, imageFit === 'contain' ? 0.5 : 0])
@@ -899,6 +904,13 @@ const Lanyard = ({
     const curve = new THREE.CatmullRomCurve3(controls, false, 'centripetal');
     curve.arcLengthDivisions = 96;
     const view = { width: 1, height: 1 };
+    const frame = interaction.current.frameRef?.current;
+    const interactionRoot = interaction.current.interactionRef?.current || container;
+    const still = container.querySelector('.lanyard-still');
+    let restingFrame;
+    let halfWidth = 0;
+    let halfHeight = 0;
+    let cardRadius = 0;
     let layout = cardLayout('portrait', 0.3);
     let applied = {};
     let strapScale = STRAP_WIDTH;
@@ -966,9 +978,13 @@ const Lanyard = ({
       const s = settingsRef.current;
       const aspect = view.width / view.height;
       let viewHeight = layout.height / clamp(s.size ?? (view.width <= 600 ? 0.34 : view.height < 520 ? 0.38 : 0.42), 0.15, 0.9);
+      if (restingFrame) viewHeight = layout.height * view.height / restingFrame.size;
       const minimumWidth = layout.width / 0.72;
       if (viewHeight * aspect < minimumWidth) viewHeight = minimumWidth / aspect;
       const viewWidth = viewHeight * aspect;
+      halfWidth = viewWidth / 2;
+      halfHeight = viewHeight / 2;
+      cardRadius = Math.hypot(layout.width, layout.height) / 2 + layout.height * .035;
       camera.aspect = aspect;
       camera.position.set(0, 0, viewHeight / 2 / Math.tan((FOV * Math.PI) / 360));
       camera.lookAt(0, 0, 0);
@@ -979,7 +995,8 @@ const Lanyard = ({
       foilUniforms.foilTop.value.set(0.5, 4.5, 8).normalize().transformDirection(camera.matrixWorldInverse);
       const anchorX = ((ANCHORS[s.anchor === 'responsive' ? (view.width <= 600 ? 'center' : 'right') : s.anchor] ?? 0.5) - 0.5) * viewWidth;
       const anchorY = viewHeight / 2 + 0.2;
-      const cardTop = viewHeight / 2 - viewHeight * mix(0.12, 0.42, clamp(s.strapLength, 0, 1));
+      const cardTop = viewHeight / 2 - (restingFrame ? restingFrame.top / view.height * viewHeight
+        : viewHeight * mix(0.12, 0.42, clamp(s.strapLength, 0, 1)));
       const hangTop = cardTop + (layout.hangY - layout.height / 2);
       sim.anchor.set(anchorX, anchorY, 0);
       configureSimulation(sim, layout, anchorY - hangTop);
@@ -1005,17 +1022,18 @@ const Lanyard = ({
         ring.position.set(0, layout.ringY, 0);
         applied.framingKey = '';
       }
-      const framingKey = `${layoutKey}|${s.size}|${s.anchor}|${s.strapLength}|${view.width}|${view.height}`;
+      const framingKey = `${layoutKey}|${s.size}|${s.anchor}|${s.strapLength}|${view.width}|${view.height}|${restingFrame?.top}|${restingFrame?.size}`;
       if (framingKey !== applied.framingKey) {
         const oldX = sim.anchor.x;
         const oldY = sim.anchor.y;
+        const oldLength = sim.rest;
         frameView();
         if (placed) {
           cancelGrab();
           if (layoutKey !== applied.layoutKey) placeHanging(sim, layout, false, scratch);
           else {
             const dx = sim.anchor.x - oldX;
-            const dy = sim.anchor.y - oldY;
+            const dy = sim.anchor.y - oldY - (sim.rest - oldLength) * JOINTS;
             for (let i = 1; i <= JOINTS; i++) {
               sim.nodes[i].x += dx;
               sim.nodes[i].y += dy;
@@ -1177,6 +1195,9 @@ const Lanyard = ({
       }
       cardGroup.position.copy(sim.body.position);
       cardGroup.quaternion.copy(sim.body.quaternion);
+      if (focusRef.current && document.activeElement === container && container.matches(':focus-visible')) {
+        paintFocus();
+      }
       updateBand();
       renderer.render(scene, camera);
       canvas.style.visibility = '';
@@ -1241,6 +1262,7 @@ const Lanyard = ({
           placeHanging(sim, layout, false, scratch);
           container.setAttribute('aria-pressed', 'false');
         }
+        if (frame) containRelease(body, dt);
         settled = sim.calm > 1.2 && !sim.grab && current.breeze === 0;
       }
       render();
@@ -1253,6 +1275,59 @@ const Lanyard = ({
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const projected = new THREE.Vector3();
+    const cornerSigns = [-1, 1];
+
+    function containRelease(body, dt) {
+      // Dampen outward velocity before the physical edge; only correct position
+      // if an exceptionally fast release crosses the guard in a single step.
+      const perspective = Math.max(.7, 1 - (body.position.z + cardRadius) / camera.position.z);
+      for (const axis of ['x', 'y']) {
+        const extent = axis === 'x' ? halfWidth : halfHeight;
+        const limit = Math.max(0, extent * perspective - cardRadius);
+        const distance = Math.abs(body.position[axis]);
+        const direction = Math.sign(body.position[axis]);
+        const outward = body.velocity[axis] * direction;
+        if (outward <= 0) continue;
+        // The rope may rest above the conservative rotation envelope on a
+        // narrow portrait screen. Guard outward throws, not normal settling.
+        const band = cardRadius * .24;
+        if (distance > limit - band && (axis !== 'y' || direction < 0 || sim.grab)) {
+          body.velocity[axis] *= Math.exp(-20 * dt * clamp((distance - limit + band) / band, 0, 1));
+          if (distance > limit) body.position[axis] = direction * limit;
+        }
+      }
+    }
+
+    function paintFocus() {
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+      for (const x of cornerSigns) for (const y of cornerSigns) {
+        projected.set(x * layout.width / 2, y * layout.height / 2, 0)
+          .applyQuaternion(cardGroup.quaternion).add(cardGroup.position).project(camera);
+        const px = (projected.x + 1) * view.width / 2;
+        const py = (1 - projected.y) * view.height / 2;
+        left = Math.min(left, px); right = Math.max(right, px);
+        top = Math.min(top, py); bottom = Math.max(bottom, py);
+      }
+      const ring = focusRef.current;
+      ring.style.transform = `translate(${left}px, ${top}px)`;
+      ring.style.width = `${right - left}px`;
+      ring.style.height = `${bottom - top}px`;
+    }
+
+    function setGrabTarget() {
+      const { body, grab } = sim;
+      raycaster.ray.at(grab.reach, grab.target);
+      if (!frame) return;
+      // Limit the body centre, not the pointer. The diagonal reserves room for rotation.
+      const offset = scratch.pin.copy(grab.local).applyQuaternion(body.quaternion);
+      const radius = cardRadius;
+      const perspective = Math.max(0.7, 1 - (grab.target.z - offset.z + radius) / camera.position.z);
+      const maxX = halfWidth * perspective - radius;
+      const maxY = halfHeight * perspective - radius;
+      grab.target.x = resistEdge(grab.target.x - offset.x, -maxX, maxX, radius * .28) + offset.x;
+      grab.target.y = resistEdge(grab.target.y - offset.y, -maxY, maxY, radius * .28) + offset.y;
+    }
 
     const toPointer = event => {
       const rect = canvas.getBoundingClientRect();
@@ -1300,11 +1375,13 @@ const Lanyard = ({
 
     const onPointerDown = event => {
       if (!drawable() || !placed || !settingsRef.current.interactive ||
+        event.target.closest?.('a, button, input, textarea, [contenteditable]') ||
         event.isPrimary === false || event.button !== 0 || pointerId !== null) return;
       toPointer(event);
       const hit = pickCard();
       if (!hit) return;
       const drag = canDragCard(event.pointerType, settingsRef.current.reducedMotion);
+      interactionRoot.dataset.lanyardInput = drag ? 'drag' : 'tap';
       press = { x: event.clientX, y: event.clientY, time: performance.now(), type: event.pointerType, point: hit.point.clone() };
       pointerId = event.pointerId;
       // Touch uses the browser's implicit capture and remains eligible for scrolling.
@@ -1332,7 +1409,7 @@ const Lanyard = ({
       if (event.pointerType === 'touch') return;
       toPointer(event);
       if (sim.grab) {
-        raycaster.ray.at(sim.grab.reach, sim.grab.target);
+        setGrabTarget();
         start();
         return;
       }
@@ -1347,7 +1424,7 @@ const Lanyard = ({
       if (shouldFlipCard(press, event, performance.now())) flip(press.point);
       press = null;
       if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-      setCursor(hovering && event.pointerType !== 'touch' ? 'grab' : '');
+      setCursor(hovering && event.pointerType === 'mouse' ? 'grab' : '');
       start();
     };
 
@@ -1359,12 +1436,15 @@ const Lanyard = ({
       if (captured !== null && canvas.hasPointerCapture?.(captured)) canvas.releasePointerCapture(captured);
       setCursor('');
     };
-    const interactionRoot = container;
+    const onLeave = () => { if (!sim.grab) cancelGrab(); };
+    const onFocus = () => { if (placed) paintFocus(); };
     interactionRoot.addEventListener('pointerdown', onPointerDown);
     interactionRoot.addEventListener('pointermove', onPointerMove);
     interactionRoot.addEventListener('pointerup', onPointerUp);
     interactionRoot.addEventListener('pointercancel', onPointerUp);
     interactionRoot.addEventListener('lostpointercapture', onPointerUp);
+    interactionRoot.addEventListener('pointerleave', onLeave);
+    container.addEventListener('focus', onFocus);
     const onLost = event => {
       event.preventDefault();
       lost = true;
@@ -1386,8 +1466,12 @@ const Lanyard = ({
       view.width = container.clientWidth;
       view.height = container.clientHeight;
       if (!view.width || !view.height || lost) { stop(); return; }
-      const dpr = Math.min(window.devicePixelRatio || 1, settingsRef.current.dpr,
-        view.width < 768 ? 1.5 : 2, Math.sqrt(2200000 / (view.width * view.height)));
+      if (frame && still) {
+        restingFrame = frameHeroCard(view.width, view.height, frame.clientHeight, still.offsetHeight,
+          parseFloat(getComputedStyle(frame).paddingBlockEnd) || 0, 1.6 / 2.25);
+        container.style.setProperty('--lanyard-card-top', `${restingFrame.top}px`);
+      }
+      const dpr = lanyardDpr(view.width, view.height, window.devicePixelRatio || 1, settingsRef.current.dpr);
       if (dpr !== renderer.getPixelRatio()) renderer.setPixelRatio(dpr);
       if (Math.floor(view.width * dpr) !== canvas.width || Math.floor(view.height * dpr) !== canvas.height) {
         renderer.setSize(view.width, view.height, false);
@@ -1396,6 +1480,7 @@ const Lanyard = ({
     };
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
+    if (frame) resizeObserver.observe(frame);
     const onVisibility = () => {
       if (document.hidden) { stop(); cancelGrab(); }
       else start();
@@ -1419,6 +1504,8 @@ const Lanyard = ({
       interactionRoot.removeEventListener('pointerup', onPointerUp);
       interactionRoot.removeEventListener('pointercancel', onPointerUp);
       interactionRoot.removeEventListener('lostpointercapture', onPointerUp);
+      interactionRoot.removeEventListener('pointerleave', onLeave);
+      container.removeEventListener('focus', onFocus);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
@@ -1442,6 +1529,7 @@ const Lanyard = ({
         if (!event.repeat) flipRef.current?.();
       }}
       onClick={event => { if (event.detail === 0) flipRef.current?.(); }}>
+      {flipLabel && <span ref={focusRef} className="lanyard-focus" aria-hidden="true" />}
       {frontImage && <div className="lanyard-still" aria-hidden="true">
         <div className="lanyard-still-print">
           <img

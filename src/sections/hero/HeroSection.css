@@ -1,20 +1,22 @@
 .identity-hero {
   position: relative;
+  isolation: isolate;
+  overflow: clip;
   min-block-size: 100vh;
   min-block-size: 100svh;
   display: grid;
-  grid-template-rows: minmax(0, auto) auto;
-  align-content: start;
-  padding-block-end: max(clamp(2.5rem, 6svh, 5rem), env(safe-area-inset-bottom));
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  --hero-card-height: min(44svh, 96vw, 34rem);
+  --hero-card-bottom: clamp(.8rem, 2svh, 1.65rem);
+  padding-block-end: max(clamp(1.75rem, 4svh, 3.5rem), env(safe-area-inset-bottom));
   color: #f3eefb;
 }
-.identity-hero-stage { block-size: clamp(18rem, 61svh, 42rem); min-inline-size: 0; overflow: clip; }
-.identity-hero-stage .lanyard-wrapper { position: relative; inline-size: 100%; block-size: 100%; touch-action: pan-y pinch-zoom; }
-.identity-hero-stage .lanyard-still { --card-height: min(56cqh, 50.625cqw); left: 50%; inset-inline-start: auto; }
-.identity-hero-stage .lanyard-wrapper:focus-visible { outline: 2px solid #d3bdff; outline-offset: -4px; }
-.identity-hero-copy { text-align: center; max-inline-size: 44rem; padding-inline: 1.25rem; margin-inline: auto; }
+.identity-hero-stage { min-block-size: calc(max(4.5rem, env(safe-area-inset-top)) + var(--hero-card-height) + var(--hero-card-bottom)); min-inline-size: 0; padding-block-end: var(--hero-card-bottom); }
+.identity-hero-stage .lanyard-wrapper { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.identity-hero-stage .lanyard-still { --card-height: var(--hero-card-height); left: 50%; inset-inline-start: auto; top: var(--lanyard-card-top, 4.5rem); }
+.identity-hero-copy { position: relative; z-index: 1; text-align: center; max-inline-size: 48rem; padding-inline: 1.25rem; margin-inline: auto; }
 .identity-hero-copy p { margin: 0; }
-.identity-hero-copy h1 { font: 700 clamp(2.05rem, 5vw, 4rem)/1.12 var(--font-display); margin: .65rem 0 .35rem; text-wrap: balance; }
+.identity-hero-copy h1 { font: 700 clamp(2.3rem, 5.6vw, 5.8rem)/1.12 var(--font-display); margin: .55rem 0 .45rem; text-wrap: balance; }
 .identity-hero-hint { color: #c9b9de; font: 500 .78rem/1.5 var(--font-heading); }
 .identity-hint-fine { display: none; }
 .identity-hero-role { color: #e5d5ff; font: 600 clamp(.95rem, 2vw, 1.22rem)/1.5 var(--font-heading); }
@@ -22,8 +24,15 @@
 .identity-hero-copy .identity-hero-statement { margin-block-start: .65rem; }
 .identity-hero-copy .identity-hero-availability { margin-block-start: .65rem; color: #dbc5ff; font: 500 .82rem/1.5 var(--font-heading); }
 .identity-hero-availability span { color: #ba9af6; }
-@media (hover: hover) and (pointer: fine) {
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
   .identity-hint-fine { display: inline; }
   .identity-hint-coarse { display: none; }
 }
-@media (max-width: 600px) { .identity-hero-stage { block-size: clamp(17rem, 54svh, 31rem); } }
+.identity-hero[data-lanyard-input="tap"] .identity-hint-fine { display: none; }
+.identity-hero[data-lanyard-input="tap"] .identity-hint-coarse { display: inline; }
+.identity-hero[data-lanyard-input="drag"] .identity-hint-fine { display: inline; }
+.identity-hero[data-lanyard-input="drag"] .identity-hint-coarse { display: none; }
+@media (max-width: 600px) {
+  .identity-hero { --hero-card-height: min(46svh, 98vw); }
+  .identity-hero-copy h1 { font-size: clamp(2.3rem, 9.7vw, 3.6rem); }
+}

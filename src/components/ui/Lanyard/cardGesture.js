@@ -1,8 +1,7 @@
-export const canDragCard = (pointerType, reducedMotion) => !reducedMotion &&
-  (pointerType === 'mouse' || pointerType === 'pen');
+export const canDragCard = (pointerType, reducedMotion) => !reducedMotion && pointerType === 'mouse';
 
 export function movedPastTap(start, event) {
-  return Math.hypot(event.clientX - start.x, event.clientY - start.y) > (start.type === 'touch' ? 9 : 6);
+  return Math.hypot(event.clientX - start.x, event.clientY - start.y) > (start.type === 'mouse' ? 6 : 9);
 }
 
 export function shouldFlipCard(start, event, now) {

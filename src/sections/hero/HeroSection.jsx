@@ -1,12 +1,15 @@
 import { useTranslation } from 'react-i18next';
+import { useRef } from 'react';
 import Lanyard from '../../components/ui/Lanyard/Lanyard';
 import { openToOpportunities } from '../../app/professionalProfile';
 import './HeroSection.css';
 
 export default function HeroSection() {
   const { t } = useTranslation();
-  return <section className="identity-hero" aria-labelledby="hero-name">
-    <div className="identity-hero-stage">
+  const hero = useRef(null);
+  const frame = useRef(null);
+  return <section ref={hero} className="identity-hero" aria-labelledby="hero-name">
+    <div ref={frame} className="identity-hero-stage">
       <Lanyard
         frontImage="/ME.jpeg"
         frontImagePosition={[0.44, 0.22]}
@@ -17,7 +20,8 @@ export default function HeroSection() {
         cornerRadius={0.3}
         cardColor="#ffffff"
         anchor="center"
-        size={0.56}
+        interactionRef={hero}
+        frameRef={frame}
         strapColor="#1a1a1a"
         strapLength={0.58}
         strapWidth={0.46}
