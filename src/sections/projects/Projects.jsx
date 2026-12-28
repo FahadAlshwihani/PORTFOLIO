@@ -30,7 +30,7 @@ export default function Projects({ initialSlug }) {
   const counter = t('projects.showcaseCounter', { current: number.format(index + 1), total: number.format(projects.length) });
 
   return (
-    <Reveal as="section" preset="section" resetOnExit className="projects-section projects-reveal" aria-labelledby="projects-showcase-title">
+    <Reveal as="section" preset="section" threshold={0.06} resetOnExit className="projects-section projects-reveal" aria-labelledby="projects-showcase-title">
       <LiquidDrag slides={slides} index={index} dir={i18n.dir()} label={t('projects.carouselLabel')}
         onChange={(next) => { setIndex(next); rememberProject(projects[next].slug); }}>
         {(go, title, artwork) => <>

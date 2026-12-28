@@ -20,10 +20,10 @@ const diagrams = {
 
 export default function Skills() {
   const { t } = useTranslation();
-  return <Reveal as="section" className="skills-section">
+  return <Reveal as="section" threshold={0.1} once className="skills-section" aria-labelledby="capabilities-title">
     <div className="skills-container">
       <p className="skills-eyebrow"><bdi dir="ltr">$ ls capabilities/</bdi></p>
-      <h2 className="skills-title">{t('capabilities.title')}</h2>
+      <h2 id="capabilities-title" className="skills-title">{t('capabilities.title')}</h2>
       <ol className="capability-list">
         {evidence.map(([id, stack, slug, name], index) => <li key={id}>
           <span className="capability-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
