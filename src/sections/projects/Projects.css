@@ -508,30 +508,34 @@ a.project-case-link:focus-visible {
   text-wrap: pretty;
 }
 .showcase-explore, .showcase-arrow {
-  --button-depth: 5px;
+  --button-travel: 5px;
   --button-press: 0px;
-  --button-shadow: #51485b;
+  --button-edge: var(--slide-ink, #c6b0ec);
+  --button-face: #18141f;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: .5rem;
   min-height: 44px;
-  border: 1px solid #ffffff65;
+  border: 1px solid var(--button-edge);
   color: white;
-  background: #101014;
+  background: var(--button-face);
   text-decoration: none;
   font: inherit;
   cursor: pointer;
   transform: translate(var(--button-press), var(--button-press));
-  box-shadow: var(--button-depth) var(--button-depth) 0 var(--button-shadow);
+  --button-depth: calc(var(--button-travel) - var(--button-press));
+  box-shadow: var(--button-depth) var(--button-depth) 0 var(--button-edge);
   transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
 @supports (color: color-mix(in srgb, black, white)) {
   .showcase-explore, .showcase-arrow {
-    --button-shadow: color-mix(in srgb, var(--slide-ink) 42%, #141017);
+    --button-edge: color-mix(in oklab, var(--slide-ink) 54%, var(--slide-key) 46%);
+    --button-face: color-mix(in oklab, var(--slide-key) 78%, var(--slide-ink) 22%);
   }
 }
-.showcase-explore { border-radius: 2rem; padding: .4rem 1.15rem; }
+.showcase-explore { border-radius: 9px; gap: .6rem; padding: .4rem 1.1rem; }
+.showcase-explore svg { flex: none; }
 .showcase-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 44px; padding: 0; border-radius: 2px; }
 .showcase-arrow svg { transform: scaleX(var(--arrow-direction)); }
 .showcase-arrow--previous { inset-inline-start: 0; --arrow-direction: -1; }
@@ -542,9 +546,7 @@ a.project-case-link:focus-visible {
   .showcase-explore:hover, .showcase-arrow:hover { border-color: var(--slide-ink); color: var(--slide-ink); }
 }
 .showcase-explore:active, .showcase-arrow:active {
-  --button-depth: 1px;
-  --button-press: 4px;
-  border-color: var(--slide-ink);
+  --button-press: var(--button-travel);
   color: var(--slide-ink);
 }
 @media (prefers-reduced-motion: reduce) {

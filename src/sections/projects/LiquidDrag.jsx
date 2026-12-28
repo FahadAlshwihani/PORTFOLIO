@@ -385,7 +385,8 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
   const slide = slides[index];
   return (
     <div ref={host} className="liquid-showcase" dir={dir} role="region" aria-label={label} tabIndex={0}
-      style={{ '--slide-atmosphere': atmosphereBackground(slide.background), '--slide-ink': slide.color, '--art-scale': slide.scale }}
+      style={{ '--slide-atmosphere': atmosphereBackground(slide.background), '--slide-ink': slide.color,
+        '--slide-key': slide.background, '--art-scale': slide.scale }}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest(interactive)) return;
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

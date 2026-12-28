@@ -9,11 +9,11 @@ import LiquidDrag from './LiquidDrag';
 import './Projects.css';
 
 function PixelArrow({ diagonal = false }) {
-  const size = diagonal ? 12 : 24;
+  const size = diagonal ? 16 : 24;
   return <svg aria-hidden="true" className={diagonal ? 'showcase-direction' : undefined}
-    width={size} height={size} viewBox="0 0 12 12" shapeRendering="crispEdges">
+    width={size} height={size} viewBox={diagonal ? '0 0 16 16' : '0 0 12 12'} shapeRendering="crispEdges">
     <path fill="currentColor" d={diagonal
-      ? 'M4 1h7v7H9V5H7v2H5v2H3v2H1V9h2V7h2V5h2V3H4z'
+      ? 'M5 2h9v9h-2V6h-2v2H8v2H6v2H4v2H2v-2h2v-2h2V8h2V6h2V4H5z'
       : 'M7 1h2v2h2v2h1v2h-1v2H9v2H7V9h2V7H1V5h8V3H7z'} />
   </svg>;
 }
