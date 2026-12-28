@@ -4,7 +4,7 @@ import { siWhatsapp, siGithub } from "simple-icons";
 import Reveal from "../../components/ui/Reveal/Reveal";
 import TextType from "../../components/ui/TextType/TextType";
 import useReducedMotion from "../../hooks/useReducedMotion";
-import { resume, professionalLinks } from "../../app/professionalProfile";
+import { resume, professionalLinks, projectInquiryUrl } from "../../app/professionalProfile";
 import "./Contact.css";
 
 // Intro line above the terminal — a natural continuation of the Hero SSH
@@ -547,6 +547,14 @@ const Contact = () => {
           see .visually-hidden's comment. Reuses the nav's existing
           "Contact" translation rather than adding a new one. */}
       <h2 className="visually-hidden">{t("navigation.contact")}</h2>
+      <a className="contact-action contact-project-inquiry" href={projectInquiryUrl(t('contact.projectInquiry.message'))}
+        target="_blank" rel="noopener noreferrer">
+        <WhatsAppIcon />
+        <span className="contact-action-text">
+          <span className="contact-action-title">{t('contact.projectInquiry.title')}</span>
+          <span className="contact-action-subtitle">{t('contact.actions.whatsappSubtitle')}</span>
+        </span>
+      </a>
       <ContactSequence t={t} opportunities={opportunities} reducedMotion={reducedMotion} visible={visible} />
     </Reveal>
   );

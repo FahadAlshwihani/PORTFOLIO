@@ -4,11 +4,12 @@ export const commands = [
   { id: 'home', aliases: ['hero', 'start'], section: 'home' },
   { id: 'whoami', aliases: ['about', 'profile'], section: 'about' },
   { id: 'projects', aliases: ['work', 'portfolio'], section: 'projects' },
-  { id: 'experience', aliases: ['jobs', 'career'], section: 'experience' },
+  { id: 'experience', aliases: ['jobs', 'career', 'hire'], section: 'experience' },
   { id: 'skills', aliases: ['tools', 'stack'], section: 'skills' },
   { id: 'certifications', aliases: ['aws', 'credly', 'credentials'], section: 'certifications' },
   { id: 'cv', aliases: ['resume', 'pdf'], download: resume },
   { id: 'contact', aliases: ['connect', 'reach'], section: 'contact' },
+  { id: 'startProject', name: 'start-project', aliases: ['freelance', 'collaboration', 'مشروع', 'تعاون', 'عمل حر'], section: 'contact' },
   { id: 'github', aliases: ['git', 'repositories'], external: professionalLinks.github },
   { id: 'linkedin', aliases: ['social', 'network'], external: professionalLinks.linkedin },
   { id: 'whatsapp', aliases: ['chat', 'message'], external: professionalLinks.whatsapp },
@@ -16,6 +17,10 @@ export const commands = [
   { id: 'langEn', name: 'lang en', aliases: ['english', 'ltr'], language: 'en' },
   { id: 'help', aliases: ['?', 'commands'], showAll: true },
 ];
+
+export const heroPaths = ['startProject', 'projects', 'experience'].map(id => commands.find(command => command.id === id));
+export const sectionDestination = section => `/#${section}`;
+export const sectionFocus = { commandFocus: true };
 
 const normalize = (value) => value.toLowerCase().normalize('NFKD')
   .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '')

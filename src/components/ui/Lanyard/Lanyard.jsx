@@ -732,6 +732,7 @@ const Lanyard = ({
   breeze = 0.5,
   interactive = true,
   flipLabel,
+  identityFirst = false,
   hintId,
   interactionRef,
   frameRef,
@@ -852,12 +853,12 @@ const Lanyard = ({
     };
 
     const frontMaterial = new THREE.MeshPhysicalMaterial({
-      map: frontTexture,
+      map: identityFirst ? backTexture : frontTexture,
       normalMap: grain,
       normalScale: new THREE.Vector2(0.06, 0.06)
     });
     const backMaterial = new THREE.MeshPhysicalMaterial({
-      map: backTexture,
+      map: identityFirst ? frontTexture : backTexture,
       normalMap: grain,
       normalScale: new THREE.Vector2(0.06, 0.06)
     });
@@ -1517,7 +1518,7 @@ const Lanyard = ({
       renderer.forceContextLoss();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
-  }, []);
+  }, [identityFirst]);
 
   return (
     <div ref={containerRef} className={`lanyard lanyard-wrapper ${className}`.trim()} style={style}

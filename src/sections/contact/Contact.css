@@ -376,6 +376,12 @@
   transform: translateY(-2px);
 }
 
+.contact-action.contact-project-inquiry {
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 2rem);
+  margin: 0 auto 1.25rem;
+}
+
 .contact-action-icon {
   flex: 0 0 auto;
   width: var(--terminal-icon-size);

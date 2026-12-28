@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { matchCommands } from './commandRegistry';
+import { matchCommands, sectionDestination, sectionFocus } from './commandRegistry';
 
 export default function CommandPalette({ onDismiss }) {
   const { t, i18n } = useTranslation();
@@ -40,7 +40,7 @@ export default function CommandPalette({ onDismiss }) {
     if (!command) return;
     if (command.showAll) { setQuery(''); setPosition(0); input.current.focus(); return; }
     onDismiss({ restore: !command.section });
-    if (command.section) navigate(`/#${command.section}`, { state: { commandFocus: true } });
+    if (command.section) navigate(sectionDestination(command.section), { state: sectionFocus });
     if (command.language) void i18n.changeLanguage(command.language);
     if (command.external || command.download) {
       const link = document.createElement('a');

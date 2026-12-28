@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { heroPaths, sectionDestination, sectionFocus } from '../../components/commands/commandRegistry';
 import Lanyard from '../../components/ui/Lanyard/Lanyard';
 import { openToOpportunities } from '../../app/professionalProfile';
 import './HeroSection.css';
@@ -31,7 +33,8 @@ export default function HeroSection() {
         elasticity={0.45}
         breeze={0.06}
         flipLabel={t('hero.flipLabel')}
-        hintId="hero-card-hint"
+        identityFirst
+        hintId="hero-card-identity hero-card-hint"
       />
     </div>
     <div className="identity-hero-copy">
@@ -39,9 +42,21 @@ export default function HeroSection() {
         <span className="identity-hint-fine">{t('hero.hintFine')}</span>
         <span className="identity-hint-coarse">{t('hero.hintCoarse')}</span>
       </p>
-      <h1 id="hero-name">{t('hero.name')}</h1>
-      <p className="identity-hero-role">{t('hero.positioning')}</p>
-      <p className="identity-hero-statement">{t('hero.statement')}</p>
+      <h1 id="hero-name" className="visually-hidden">{t('hero.name')}</h1>
+      <p id="hero-card-identity" className="visually-hidden">{t('hero.name')} — {t('hero.positioning')}. {t('hero.statement')}</p>
+      <nav className="hero-paths" aria-labelledby="hero-path-label">
+        <h2 id="hero-path-label">{t('hero.paths.label')}</h2>
+        <ul>{heroPaths.map(({ id, name, section }) => <li key={id}>
+          <Link className="hero-path" to={sectionDestination(section)} state={sectionFocus}>
+            <code dir="ltr">./{name || id}</code>
+            <span className="hero-path-title">{t(`hero.paths.${id}.title`)}</span>
+            <span className="hero-path-summary">{t(`hero.paths.${id}.description`)}</span>
+            <svg className="hero-path-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 12 12" shapeRendering="crispEdges">
+              <path fill="currentColor" d="M7 1h2v2h2v2h1v2h-1v2H9v2H7V9h2V7H1V5h8V3H7z" />
+            </svg>
+          </Link>
+        </li>)}</ul>
+      </nav>
       {openToOpportunities && <p className="identity-hero-availability"><span aria-hidden="true" />{t('hero.availability')}</p>}
     </div>
   </section>;
