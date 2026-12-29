@@ -15,27 +15,32 @@ export const landmarks = Object.freeze({
   lipCorners: [[x(205), y(298)], [x(314), y(301)]],
 });
 
-/** @typedef {{yaw:number,pitch:number,roll:number,gazeX:number,gazeY:number,leftEye:number,rightEye:number,leftBrow:number,rightBrow:number,smile:number,mouth:number,round:number}} Pose */
+/** @typedef {{yaw:number,pitch:number,roll:number,gazeX:number,gazeY:number,leftEye:number,rightEye:number,leftBrow:number,rightBrow:number,browAngle:number,asymmetry:number,smile:number,mouth:number,round:number,cheek:number}} Pose */
 export const restPose = Object.freeze({
   yaw: 0, pitch: 0, roll: 0, gazeX: 0, gazeY: 0,
-  leftEye: 1, rightEye: 1, leftBrow: 0, rightBrow: 0, smile: .28, mouth: .31, round: 0,
+  leftEye: .94, rightEye: .94, leftBrow: 0, rightBrow: 0, browAngle: 0, asymmetry: 0,
+  smile: 0, mouth: .015, round: 0, cheek: 0,
 });
 export const limit = (v, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 0));
 export const clampParameter = (key, v) => limit(v,
-  /Eye|mouth|smile|round/.test(key) ? 0 : -1, /Eye/.test(key) ? 1.1 : 1);
+  /Eye|mouth|round|cheek/.test(key) ? 0 : -1, /Eye/.test(key) ? 1.1 : 1);
 
 function paintEye(ctx, image, e, openness, pose, side) {
-  const cx = e.cx + d(pose.yaw * 3.4);
-  const cy = e.cy + d(pose.pitch * 2.5);
+  const cx = e.cx + d(pose.yaw * 2.0);
+  const cy = e.cy + d(pose.pitch * .6 - pose.cheek * 2.2);
   const upper = e.top * openness;
-  const lower = e.bottom * (.1 + .9 * openness);
-  const w = e.width * (1 + side * pose.yaw * .12);
-  const lidArc = d(7) * Math.max(0, 1 - openness * 3);
+  const lower = e.bottom * openness * (1 - pose.cheek * .53);
+  const w = e.width * (1 + side * pose.yaw * .038);
+  const lidArc = d(6) * Math.max(0, 1 - openness * 2.3);
+  const slope = side * d(pose.browAngle * 5 * openness);
+  const tip = cy + d(3);
+  const c1 = cy - upper * 1.43 - lidArc - slope * .6;
+  const c2 = cy - upper * 1.37 - lidArc + slope * .6;
   // Move the real iris inside a Bézier aperture with independent eyelid timing.
   ctx.beginPath();
-  ctx.moveTo(cx - w, cy + d(3));
-  ctx.bezierCurveTo(cx - w * .55, cy - upper * 1.43 - lidArc, cx + w * .5, cy - upper * 1.37 - lidArc, cx + w, cy + d(4));
-  ctx.bezierCurveTo(cx + w * .66, cy + lower, cx - w * .48, cy + lower, cx - w, cy + d(3));
+  ctx.moveTo(cx - w, tip - slope);
+  ctx.bezierCurveTo(cx - w * .55, c1, cx + w * .5, c2, cx + w, tip + slope);
+  ctx.bezierCurveTo(cx + w * .66, cy + lower, cx - w * .48, cy + lower, cx - w, tip - slope);
   ctx.closePath();
   if (openness > .045) {
     ctx.save();
@@ -49,94 +54,69 @@ function paintEye(ctx, image, e, openness, pose, side) {
     ctx.restore();
   }
   ctx.beginPath();
-  ctx.moveTo(cx - w, cy + d(3));
-  ctx.bezierCurveTo(cx - w * .55, cy - upper * 1.43 - lidArc, cx + w * .5, cy - upper * 1.37 - lidArc, cx + w, cy + d(4));
+  ctx.moveTo(cx - w, tip - slope);
+  ctx.bezierCurveTo(cx - w * .55, c1, cx + w * .5, c2, cx + w, tip + slope);
   ctx.lineCap = 'round';
   ctx.strokeStyle = openness > .13 ? '#34231a' : '#74513c';
   ctx.lineWidth = d(2.5 - .75 * openness);
   ctx.stroke();
 }
 
-const mouthRows = [0, 15, 40, 61];
-
-function paintMouth(ctx, image, pose) {
-  // Continuous, pinned local texture warp. Crown, cheeks and outer beard
-  // never move with the mouth. Preserve the source specular and lip pixels.
-  const shift = (pose.mouth - .62) * 13 + (pose.smile - .35) * 2.8;
-  const target = [0, 15 - (pose.smile - .35) * 2, 40 + shift, 61];
-  for (let i = 0; i < 3; i++) {
-    ctx.drawImage(image, 240, 218 + mouthRows[i], 134, mouthRows[i+1] - mouthRows[i],
-      x(174), y(282) + d(target[i] * 76 / 61), d(168), d((target[i+1] - target[i]) * 76 / 61));
-  }
-  const relaxed = Math.max(0, 1 - pose.mouth / .28);
-  const replace = Math.max(relaxed, pose.round);
-  if (replace < .007) return;
-  const cx = x(258), cy = y(302 + pose.round * 13);
-  const w = d(49 - 26 * pose.round - 13 * relaxed);
-  const h = d(Math.max(1.5, (8 + pose.mouth * 12) * (1 - relaxed * .83)));
+function paintMouth(ctx, image, { smile, mouth, round, yaw }) {
+  const cx = x(257) + d(yaw * 1.7);
+  const positive = Math.max(0, smile);
+  const w = d((30 + 17 * positive + 3 * Math.max(0, -smile)) * (1 - .48 * round));
+  const cy = y(308 + round * 5);
+  const corner = cy - d(smile * 9);
+  const top = cy - d(1 + 14 * mouth * round);
+  const bottom = cy + d(2 + mouth * (21 + 6 * round));
   ctx.save();
-  ctx.globalAlpha = replace;
-  ctx.drawImage(image, 240, 176, 128, 42, x(189), y(292), d(136), d(58));
-  // Preserve the top smile rows (especially the moustache) over the
-  // feathered backing; they belong to the neutral face in every pose.
-  ctx.globalAlpha = 1;
-  ctx.drawImage(image, 240, 218, 134, 14, x(174), y(282), d(168), d(14 * 76 / 61));
-  ctx.globalAlpha = replace;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, w, h, 0, 0, Math.PI * 2);
+  ctx.moveTo(cx - w, corner);
+  ctx.bezierCurveTo(cx - w * .75, top, cx + w * .75, top, cx + w, corner);
+  ctx.bezierCurveTo(cx + w * .64, bottom, cx - w * .64, bottom, cx - w, corner);
+  ctx.closePath();
   ctx.clip();
-  if (pose.round > .02) {
-    ctx.drawImage(image, 310, 128, 64, 48, cx-w, cy-h, w*2, h*2);
-  } else {
-    // Reuse a shaded interior strip from the smile texture for closed poses.
-    ctx.drawImage(image, 268, 237, 73, 11, cx-w, cy-h, w*2, h*2);
+  const py = Math.min(top, corner);
+  const h = Math.max(bottom, corner) - py;
+  ctx.drawImage(image, 240, 194, 74, 12, cx-w, py, w*2, h);
+  // One silhouette for all channels. Fade only the registered pixels inside
+  // it, never two independent lips, cheek patches or beard outlines.
+  const opening = limit(mouth * 2.8, 0, 1);
+  const smileInk = opening * (1 - round);
+  if (smileInk > .002) {
+    ctx.globalAlpha = smileInk;
+    ctx.drawImage(image, 240, 218, 104, 42, cx-w, py, w*2, h);
+  }
+  if (round > .002) {
+    ctx.globalAlpha = opening * round;
+    ctx.drawImage(image, 310, 128, 64, 48, cx-w, py, w*2, h);
   }
   ctx.restore();
 }
 
-// Piecewise depth squeeze after facial compositing: each region shares an edge
-// with the next, so eyelids, nose, mouth and scarf never slide independently.
-const buffers = new WeakMap();
-const rows = [0, .27, .44, .59, .76, 1];
-const bend = [0, .019, .052, .052, .024, 0];
 export const headShift = (yaw, pitch) => [d(yaw * 22), d(pitch * 14)];
+export const headAngle = (yaw, roll) => roll * .095 + yaw * .036;
 
 export function paintFace(ctx, image, pose, size) {
   ctx.setTransform(size, 0, 0, size, 0, 0);
   ctx.clearRect(0, 0, 1, 1);
-  let buffer = buffers.get(ctx);
-  if (!buffer) {
-    const canvas = document.createElement('canvas');
-    buffer = { canvas, face: canvas.getContext('2d') };
-    buffers.set(ctx, buffer);
-  }
-  const { canvas, face } = buffer;
-  if (canvas.width !== size || canvas.height !== size) canvas.width = canvas.height = size;
-  face.setTransform(size, 0, 0, size, 0, 0);
-  face.clearRect(0, 0, 1, 1);
-  face.drawImage(image, 0, 0, 240, 240, 0, 0, 1, 1);
-  paintMouth(face, image, pose);
-  for (const side of ['left','right']) {
-    const e = landmarks[side], brow = e.brow;
-    face.drawImage(image, brow.sx, brow.sy, brow.w, brow.h,
-      brow.x + d(pose.yaw * 3.4), brow.y + d(pose.pitch * 2.5 - pose[side + 'Brow'] * 3.8), d(brow.w), d(brow.h));
-    paintEye(face, image, e, pose[side + 'Eye'], pose, side === 'left' ? -1 : 1);
-  }
   ctx.save();
   const [px, py] = landmarks.pivot;
   const [dx, dy] = headShift(pose.yaw, pose.pitch);
-  ctx.translate(px, py);
-  ctx.rotate(pose.roll * .123 + pose.yaw * .052);
-  ctx.transform(1 - .11 * Math.abs(pose.yaw), d(pose.yaw * 17),
-    d(pose.yaw * -21), 1 - .115 * Math.abs(pose.pitch), dx, dy);
+  ctx.translate(px + dx, py + dy);
+  ctx.rotate(headAngle(pose.yaw, pose.roll));
   ctx.translate(-px, -py);
-  for (let i = 0; i < rows.length - 1; i++) {
-    const a = rows[i], b = rows[i+1];
-    const top = a + bend[i] * pose.pitch;
-    const bottom = b + bend[i+1] * pose.pitch;
-    // Subpixel overlap prevents transparent hairline seams on affine edges.
-    const pad = i === rows.length - 2 ? 0 : 1;
-    ctx.drawImage(canvas, 0, a*size, size, (b-a)*size + pad, 0, top, 1, bottom-top + pad/size);
+  ctx.drawImage(image, 0, 0, 240, 240, 0, 0, 1, 1);
+  paintMouth(ctx, image, pose);
+  for (const side of ['left','right']) {
+    const e = landmarks[side], brow = e.brow, sign = side === 'left' ? 1 : -1;
+    ctx.save();
+    ctx.translate(brow.x + d(brow.w/2 + pose.yaw*2), brow.y + d(brow.h/2 - pose[side+'Brow']*5.8));
+    ctx.rotate(sign * pose.browAngle * .38 + pose.asymmetry * .16);
+    ctx.drawImage(image, brow.sx, brow.sy, brow.w, brow.h, -d(brow.w/2), -d(brow.h/2), d(brow.w), d(brow.h));
+    ctx.restore();
+    paintEye(ctx, image, e, pose[side + 'Eye'], pose, -sign);
   }
   ctx.restore();
 }

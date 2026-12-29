@@ -8,17 +8,6 @@ from avatar_sources import load_stickers
 CROP = (68, 64, 444, 440)
 IRISES = [(213, 224, 16, 17), (307, 232, 16, 17)]
 BROWS = [(182, 171, 241, 196), (283, 174, 340, 198)]
-MOUTH = (174, 282, 342, 358)
-
-
-def mask_rect(size, feather):
-    mask = Image.new("L", size)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (feather * 2, feather * 2, size[0] - feather * 2 - 1, size[1] - feather * 2 - 1),
-        radius=feather * 2, fill=255)
-    return mask.filter(ImageFilter.GaussianBlur(feather))
-
-
 def smooth_skin(image, cut, band=5, feather=2, forehead=False):
     """Local vertical skin interpolation for the outline behind movable lids/brows."""
     x0, y0, x1, y1 = cut
@@ -90,37 +79,54 @@ def prepare(source, target, review):
     base = original.copy()
     for i, cut in enumerate([(176, 201, 249, 249), (271, 206, 345, 256), (179, 172, 242, 197), (282, 174, 341, 200)]):
         smooth_skin(base, cut, forehead=i > 1)
-    smooth_skin(base, (203, 300, 316, 332), band=7, feather=3)
     atlas = Image.new("RGBA", (384, 288))
-    atlas.paste(base.crop(CROP).resize((240, 240), Image.Resampling.LANCZOS), (0, 0))
     for i in range(2):
         atlas.paste(iris_sprite(original, IRISES[i]), (240 + i * 34, 88))
         atlas.paste(brow_sprite(original, BROWS[i], i), (240, i * 28))
-    # A feathered overlay includes the original lips and beard transition, not
-    # merely the mouth interior. Source pixels remain registered to the base.
-    mouth = original.crop(MOUTH)
-    mouth.putalpha(mask_rect(mouth.size, 3))
-    atlas.paste(mouth.resize((134, 61), Image.Resampling.LANCZOS), (240, 218))
-    # Only the rounded interior/lower lip of #02, not the moustache, skin
-    # silhouette, or jaw. This canonical resampling aligns cavity center and
-    # edges; Canvas morphs the aperture instead of crossfading complete mouths.
+    # Only the inner smile and relaxed lip textures are sampled. No source
+    # jaw contour or expression-specific cheeks are painted over the base.
+    atlas.paste(original.crop((218, 298, 297, 330)).resize((104, 42), Image.Resampling.LANCZOS), (240, 218))
     surprise = next(image for info, image in sources if info["pixelSha"].startswith("ab17e214f4e24478"))
     atlas.paste(surprise.crop((230, 320, 282, 363)).resize((64, 48), Image.Resampling.LANCZOS), (310, 128))
-    # Skin-colored backing behind the narrowed mouth. Do not touch the nose,
-    # moustache or beard outside this local cavity.
-    skin = original.crop((189, 292, 325, 350))
+    closed = next(image for info, image in sources if info["pixelSha"].startswith("f75ae02db90b9d5b"))
+    # Straighten the inner lip band using the fitted contour of #03. This
+    # discards its sad corners, eyebrows, beard, and jaw geometry.
+    lip = Image.new("RGBA", (74, 12))
+    for i in range(lip.width):
+        u = (i / (lip.width - 1) - .5) * 2
+        for j in range(lip.height):
+            lip.putpixel((i, j), closed.getpixel((round(256 + u*36), round(318 + u*u*8 + j*.7))))
+    atlas.paste(lip, (240, 194))
+    # Remove the smile below the moustache before drawing any new expression.
+    # This holds the chin, sideburns, and outer cheeks in the original position.
+    region = (189, 288, 325, 348)
+    skin = original.crop(region)
     for j in range(skin.height):
         for i in range(skin.width):
             t = i / (skin.width - 1)
             # Sample undisturbed cheek tones and fall off in luminance toward
             # the chin. Sampling the same row at the jaw introduces scarf red.
             a, b = original.getpixel((199, 278)), original.getpixel((310, 278))
-            mod = .99 - .15 * (j / (skin.height - 1)) + .025 * math.sin(math.pi*t)
+            mod = .98 - .12 * (j / (skin.height - 1)) + .045 * math.sin(math.pi*t)
             skin.putpixel((i,j), tuple(min(255, round((v*(1-t)+w*t)*mod)) for v,w in zip(a[:3],b[:3])) + (255,))
     mask = Image.new("L", skin.size)
-    ImageDraw.Draw(mask).polygon([(9,6),(126,6),(128,17),(107,38),(82,54),(55,54),(28,38),(7,17)], fill=255)
-    skin.putalpha(mask.filter(ImageFilter.GaussianBlur(4)))
-    atlas.paste(skin.resize((128, 42), Image.Resampling.LANCZOS), (240, 176))
+    ImageDraw.Draw(mask).polygon([(10,7),(23,5),(76,8),(122,9),(128,18),(108,39),(83,55),(54,55),(28,41),(8,19)], fill=255)
+    base.paste(skin, region[:2], mask.filter(ImageFilter.GaussianBlur(3.2)))
+    # Reapply just the original moustache shape (dark source pixels inside
+    # its hand-traced upper/lower bounds); not the old smile/teeth below it.
+    whiskers = original.crop((194, 279, 317, 307))
+    matte = Image.new("L", original.size)
+    ImageDraw.Draw(matte).polygon([(194,293),(202,286),(222,281),(243,282),(255,285),
+                                   (270,284),(298,286),(314,296),(317,302),(310,306),
+                                   (291,301),(266,302),(245,301),(225,297),(209,296),(197,298)], fill=255)
+    matte = matte.crop((194, 279, 317, 307)).filter(ImageFilter.GaussianBlur(1.1))
+    for j in range(whiskers.height):
+        for i in range(whiskers.width):
+            r,g,b,_ = whiskers.getpixel((i,j))
+            a = matte.getpixel((i,j)) * max(0, min(1, (133-r)/46))
+            whiskers.putpixel((i,j),(r,g,b,round(a)))
+    base.paste(whiskers, (194, 279), whiskers)
+    atlas.paste(base.crop(CROP).resize((240, 240), Image.Resampling.LANCZOS), (0, 0))
     atlas.save(target / "avatar-face.webp", method=6, lossless=True)
     atlas.save(review / "avatar-face-atlas.png")
     static.save(review / "avatar-selected-base.png")

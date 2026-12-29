@@ -37,7 +37,7 @@ def inventory(folder, out):
     sheet.save(out / "avatar-source-sheet.jpg", quality=93)
     (out / "avatar-source-inventory.json").write_text(
         json.dumps([info for info, _ in sources], ensure_ascii=False, indent=2), encoding="utf-8")
-    for index in (1, 2, 4, 10, 12):
+    for index in (1, 2, 3, 4, 5, 7, 9, 10, 12):
         crop = (135, 168, 380, 391)
         grid = sources[index - 1][1].crop(crop).resize((490, 446), Image.Resampling.LANCZOS)
         marks = Image.new("RGBA", grid.size)
