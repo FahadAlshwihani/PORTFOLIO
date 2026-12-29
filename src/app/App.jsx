@@ -10,6 +10,7 @@ import PageMetadata from "./PageMetadata";
 import NotFound from "./NotFound";
 
 const ProjectCasePage = lazy(() => import("../sections/projects/ProjectCasePage"));
+const AvatarPreview = process.env.NODE_ENV === 'development' && lazy(() => import('../components/avatar/AvatarPreview'));
 
 function ProjectsEntry() {
   const [params] = useSearchParams();
@@ -38,6 +39,10 @@ export default function App() {
     document.body.classList.add(dir);
 
   }, [i18n.language]);
+
+  if (AvatarPreview && window.location.pathname === '/__avatar') {
+    return <Suspense fallback={null}><AvatarPreview /></Suspense>;
+  }
 
   return (
     <PerformanceTierProvider>
