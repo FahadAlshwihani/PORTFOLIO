@@ -1,4 +1,4 @@
-import { clampParameter } from './faceRig';
+import { clampParameter, headShift } from './faceRig';
 import { createAvatarBehavior, getPointerGaze, timing } from './avatarBehavior';
 
 test('gaze coordinates and all pose limits are bounded', () => {
@@ -55,4 +55,53 @@ test('activation overrides hover, hover is cooled down, and idle can smile auton
   const idle = createAvatarBehavior(0, true, () => 0);
   idle.step(timing.idleMin + 5, .05);
   expect(idle.current.smile).toBeGreaterThan(.28);
+});
+
+test('viewport top, bottom and diagonal movement produce bounded visible pitch and yaw', () => {
+  const r = { left: 350, top: 12, width: 60, height: 60 };
+  expect(getPointerGaze(380, 0, r, 760, 800)[1]).toBeLessThan(-.9);
+  expect(getPointerGaze(380, 790, r, 760, 800)).toEqual([0, 1]);
+  expect(getPointerGaze(745, 790, r, 760, 800)).toEqual([1, 1]);
+  const [x, y] = headShift(.96, .97);
+  expect(x * 60).toBeGreaterThan(3);
+  expect(y * 48).toBeGreaterThan(1.6);
+});
+
+test('relaxes, yawns only once, settles indefinitely while asleep, and wakes on selection', () => {
+  const model = createAvatarBehavior(0, true, () => .25);
+  const advance = (start, end) => { for (let t = start; t <= end; t += 20) model.step(t, .02); };
+  model.step(timing.relaxed + 20, .02);
+  expect(model.mood).toBe('relaxed');
+  model.step(timing.drowsy + 100, .02);
+  expect(model.mood).toBe('drowsy');
+  advance(timing.yawnAt, timing.yawnAt + 900);
+  expect(model.expression).toBe('yawn');
+  expect(model.current.round).toBeGreaterThan(.6);
+  advance(51000, 54000);
+  expect(model.expression).not.toBe('yawn');
+  advance(timing.sleep, timing.sleep + 2600);
+  expect(model.mood).toBe('sleeping');
+  expect(model.current.leftEye).toBe(0);
+  expect(model.next(timing.sleep + 2640)).toBe(Infinity);
+  expect(model.step(timing.sleep + 2700, .02)).toBe(false);
+  model.notice('focus', .45, .8, 71000);
+  model.step(71040, .04);
+  expect(model.mood).toBe('waking');
+  expect(model.current.leftEye).toBeGreaterThan(0);
+  model.clearFocus();
+  expect(model.expression).toBe('');
+});
+
+test('scroll bursts trigger no repeat surprise and selected-text focus never overrides greeting', () => {
+  const model = createAvatarBehavior(0, true, () => .5);
+  for (let t = 100; t < 500; t += 20) model.scroll(13, 20, t);
+  expect(model.expression).not.toBe('surprise');
+  model.scroll(160, 20, 520);
+  expect(model.expression).toBe('surprise');
+  model.step(1440, .05);
+  model.scroll(200, 20, 1450);
+  expect(model.expression).not.toBe('surprise');
+  model.activate(1500);
+  model.notice('focus', -.8, .4, 1510);
+  expect(model.expression).toBe('greeting');
 });
