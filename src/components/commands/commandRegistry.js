@@ -21,7 +21,7 @@ export const commands = [
   { id: 'help', aliases: ['?', 'commands'], showAll: true },
 ];
 
-export const heroPaths = ['whoami', 'projects', 'experience'].map(id => commands.find(command => command.id === id));
+export const heroPaths = ['experience', 'projects', 'cv'].map(id => commands.find(command => command.id === id));
 export const sectionDestination = section => `/#${section}`;
 export const sectionFocus = { commandFocus: true };
 

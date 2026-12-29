@@ -13,8 +13,12 @@ test.each([['en', en], ['ar', ar]])('%s professional references use existing des
   render(<I18nextProvider i18n={i18n}><MemoryRouter><About /><Skills /></MemoryRouter></I18nextProvider>);
   expect(screen.getByRole('link', { name: 'Flint Consulting' })).toHaveAttribute('href', '/#experience');
   expect(screen.getByRole('link', { name: 'AWS Certified Cloud Practitioner' })).toHaveAttribute('href', '/#certifications');
+  const core = screen.getByRole('heading', { name: translation.profile.coreTechnologies.title }).parentElement;
+  expect(within(core).getByText(translation.profile.coreTechnologies.infrastructure)).toBeInTheDocument();
+  expect(within(core).getByText('Docker')).toHaveAttribute('dir', 'ltr');
   const capabilities = screen.getByText(translation.capabilities.title).closest('section');
   const links = within(capabilities).getAllByRole('link');
+  links.forEach(link => expect(link).toHaveClass('pixel-action'));
   expect(links.map(link => link.getAttribute('href'))).toEqual([
     '/projects/aarc', '/projects/aarc', '/projects/aarc', '/projects/shahm-law',
   ]);

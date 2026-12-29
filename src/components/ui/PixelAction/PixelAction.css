@@ -1,0 +1,26 @@
+.pixel-action {
+  min-block-size: 44px;
+  border: 1px solid var(--pixel-border, #79638f);
+  background: var(--pixel-surface, #181121);
+  color: #f3eefb;
+  box-shadow: 4px 4px var(--pixel-depth, #49335f);
+  text-decoration: none;
+}
+.pixel-action:focus-visible { outline: 2px solid #ecd8ff; outline-offset: 3px; }
+.pixel-arrow { flex: none; color: #d1b6fa; }
+.pixel-action:dir(rtl) .pixel-arrow { scale: -1 1; }
+@media (hover: hover) {
+  .pixel-action:hover { border-color: #d1b6fa; box-shadow: 5px 5px #60477d; }
+}
+.pixel-action:active { border-color: #d1b6fa; box-shadow: 1px 1px var(--pixel-depth, #49335f); }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel-action, .pixel-arrow { transition: translate 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out; }
+  .pixel-action:active { translate: 3px 3px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pixel-action:hover:not(:active) { translate: -1px -1px; }
+  .pixel-action:hover .pixel-arrow { translate: 2px 0; }
+  .pixel-action:dir(rtl):hover .pixel-arrow { translate: -2px 0; }
+}
+.dark-glass { background: var(--glass-surface, rgb(24 17 33 / .93)); border: 1px solid #584568; }
+.terminal-surface { background: #141018; border: 1px solid #584568; }

@@ -315,3 +315,9 @@
   background: #17111e; text-decoration: none; line-height: 1.45;
 }
 .profile-references a:hover { border-color: #be9eef; color: #fff; }
+.profile-meta-row h3 { margin: 0; }
+.profile-core-tools { margin: .65rem 0 0; display: grid; gap: .75rem; }
+.profile-core-tools dt { color: #e1d1ef; font: 600 .86rem/1.6 var(--font-heading); }
+.profile-core-tools dd { margin: .2rem 0 0; }
+.profile-core-tools ul { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; margin: 0; padding: 0; }
+.profile-core-tools li { max-inline-size: 100%; padding: .22rem .45rem; border: 1px solid #584568; background: #181121; color: #eee3fa; font: .76rem/1.5 var(--font-content); overflow-wrap: anywhere; }

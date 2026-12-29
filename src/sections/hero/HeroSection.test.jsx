@@ -6,6 +6,7 @@ import en from '../../i18n/locales/en.json';
 import ar from '../../i18n/locales/ar.json';
 import HeroSection from './HeroSection';
 import { matchCommands } from '../../components/commands/commandRegistry';
+import { resume } from '../../app/professionalProfile';
 
 jest.mock('../../components/ui/Lanyard/Lanyard', () => () => null);
 
@@ -17,12 +18,15 @@ test.each([['en', en], ['ar', ar]])('%s Hero paths navigate to their registered 
   render(<I18nextProvider i18n={i18n}><MemoryRouter><HeroSection /><Location /></MemoryRouter></I18nextProvider>);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(translation.hero.name);
   const links = screen.getAllByRole('link');
-  for (const [index, section] of ['about', 'projects', 'experience'].entries()) {
+  for (const [index, section] of ['experience', 'projects'].entries()) {
     expect(links[index]).toHaveAttribute('href', `/#${section}`);
     fireEvent.click(links[index]);
     expect(screen.getByText(`#${section}`)).toBeInTheDocument();
   }
-  expect(screen.getByText(translation.hero.paths.whoami.title)).toBeInTheDocument();
+  expect(screen.getByRole('navigation', { name: translation.hero.paths.label })).toBeInTheDocument();
+  expect(links[2]).toHaveAttribute('href', resume.href);
+  expect(links[2]).toHaveAttribute('download', resume.filename);
+  expect(links[2]).toHaveAccessibleName(new RegExp(translation.hero.paths.cv.title));
   expect(matchCommands('about', i18n.t)[0].section).toBe('about');
   expect(matchCommands('contact', i18n.t)[0].id).toBe('contact');
 });

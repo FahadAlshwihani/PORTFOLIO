@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { heroPaths, sectionDestination, sectionFocus } from '../../components/commands/commandRegistry';
 import Lanyard from '../../components/ui/Lanyard/Lanyard';
+import PixelArrow from '../../components/ui/PixelAction/PixelArrow';
 import { openToOpportunities } from '../../app/professionalProfile';
 import './HeroSection.css';
 
@@ -46,16 +47,18 @@ export default function HeroSection() {
       <p id="hero-card-identity" className="visually-hidden">{t('hero.name')} — {t('hero.positioning')}. {t('hero.statement')}</p>
       <nav className="hero-paths" aria-labelledby="hero-path-label">
         <h2 id="hero-path-label">{t('hero.paths.label')}</h2>
-        <ul>{heroPaths.map(({ id, section }) => <li key={id}>
-          <Link className="hero-path" to={sectionDestination(section)} state={sectionFocus}>
-            <code dir="ltr">./{section}</code>
+        <ul>{heroPaths.map(({ id, section, download }) => {
+          const content = <>
+            <code dir="ltr">./{download ? 'resume' : section}</code>
             <span className="hero-path-title">{t(`hero.paths.${id}.title`)}</span>
             <span className="hero-path-summary">{t(`hero.paths.${id}.description`)}</span>
-            <svg className="hero-path-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 12 12" shapeRendering="crispEdges">
-              <path fill="currentColor" d="M7 1h2v2h2v2h1v2h-1v2H9v2H7V9h2V7H1V5h8V3H7z" />
-            </svg>
-          </Link>
-        </li>)}</ul>
+            <PixelArrow className="hero-path-arrow" />
+          </>;
+          return <li key={id}>{download
+            ? <a className="pixel-action hero-path" href={download.href} download={download.filename}>{content}</a>
+            : <Link className="pixel-action hero-path" to={sectionDestination(section)} state={sectionFocus}>{content}</Link>}
+          </li>;
+        })}</ul>
       </nav>
       {openToOpportunities && <p className="identity-hero-availability"><span aria-hidden="true" />{t('hero.availability')}</p>}
     </div>

@@ -1,5 +1,5 @@
 .contact-section { padding-block: clamp(3rem, 7vw, 6rem); padding-inline: clamp(1rem, 4vw, 2rem); }
-.contact-terminal { max-inline-size: 53rem; margin-inline: auto; border: 1px solid #584568; border-radius: 12px; background: #141018; }
+.contact-terminal { max-inline-size: 53rem; margin-inline: auto; border-radius: 12px; }
 .contact-terminal-header { display: flex; align-items: center; gap: .8rem; padding: .75rem clamp(1rem, 3vw, 1.5rem); border-block-end: 1px solid #44354f; color: #c4afda; font: .78rem/1.5 var(--font-mono); }
 .contact-terminal-dots { display: flex; gap: .35rem; }
 .contact-terminal-dots i { inline-size: .52rem; block-size: .52rem; border-radius: 50%; background: #be7884; }
@@ -10,17 +10,11 @@
 .contact-command span { color: #b38adb; }
 .contact-terminal h2 { margin: .4rem 0; font: 600 clamp(1.6rem, 4vw, 2.5rem)/1.4 var(--font-display); }
 .contact-inquiry-intro { margin: 0 0 1.15rem; max-inline-size: 62ch; color: #e3d5ed; line-height: 1.75; text-wrap: pretty; }
-.contact-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
-.contact-action { display: grid; align-content: center; gap: .2rem; min-block-size: 44px; padding: .65rem .8rem; border: 1px solid #5c476d; background: #1b1423; color: #f1e6fb; text-decoration: none; overflow-wrap: anywhere; }
-.contact-action span { color: #d4c3e3; font-size: .85rem; line-height: 1.55; }
-.contact-action { grid-template-columns: 18px minmax(0, 1fr); column-gap: .65rem; align-items: center; }
-.contact-action svg { color: #d4b4fa; }
+.contact-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; padding-inline-end: 4px; padding-block-end: 4px; }
+.contact-action { display: grid; grid-template-columns: 18px minmax(0, 1fr) 16px; align-content: center; align-items: center; gap: .2rem .65rem; padding: .72rem .85rem; overflow-wrap: anywhere; }
+.contact-action span { color: #d9cbe7; font-size: .85rem; line-height: 1.55; }
+.contact-action svg { color: #d1b6fa; }
 .contact-action span { grid-column: 2; }
-@media (hover: hover) { .contact-action:hover { border-color: #ddc2f8; background: #271b32; } }
-.contact-action:active { border-color: #ddc2f8; background: #342443; }
-@media (prefers-reduced-motion: no-preference) {
-  .contact-action { transition: background-color 140ms ease, border-color 140ms ease; }
-}
-.contact-action:focus-visible { outline: 2px solid #e1c5ff; outline-offset: 3px; }
+.contact-action .pixel-arrow { grid-column: 3; grid-row: 1 / span 2; }
 #contact-whatsapp { scroll-margin-block-start: 5rem; }
 @media (max-width: 480px) { .contact-actions { grid-template-columns: minmax(0, 1fr); } }

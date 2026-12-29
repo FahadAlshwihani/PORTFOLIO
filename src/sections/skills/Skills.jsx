@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
+import PixelArrow from '../../components/ui/PixelAction/PixelArrow';
 import { projectPath } from '../projects/projectNavigation';
 import './Skills.css';
 
@@ -25,7 +26,7 @@ export default function Skills() {
       <p className="skills-eyebrow"><bdi dir="ltr">$ ls capabilities/</bdi></p>
       <h2 id="capabilities-title" className="skills-title">{t('capabilities.title')}</h2>
       <ol className="capability-list">
-        {evidence.map(([id, stack, slug, name], index) => <li key={id}>
+        {evidence.map(([id, stack, slug, name], index) => <li key={id} className="dark-glass">
           <span className="capability-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
           <svg className="capability-diagram" viewBox="0 0 212 72" preserveAspectRatio="xMinYMid meet" aria-hidden="true" focusable="false">
             <path d={diagrams[id]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -33,7 +34,9 @@ export default function Skills() {
           <h3>{t(`capabilities.${id}.title`)}</h3>
             <p>{t(`capabilities.${id}.description`)}</p>
             {stack && <p className="capability-stack"><bdi dir="ltr" lang="en">{stack}</bdi></p>}
-            <Link to={projectPath(slug)}>{t('capabilities.evidence')} <bdi dir="ltr">{name}</bdi></Link>
+            <Link className="pixel-action capability-action" to={projectPath(slug)}>
+              <span>{t('capabilities.evidence')} <bdi dir="ltr">{name}</bdi></span><PixelArrow />
+            </Link>
         </li>)}
       </ol>
     </div>

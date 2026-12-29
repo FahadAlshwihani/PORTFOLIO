@@ -60,7 +60,7 @@
     "h1": "Fahad Alshwihani — Computer Engineer · Full-Stack Developer · Infrastructure & Systems"
   },
   "hero": {
-    "paths": {"label":"SELECT YOUR PATH_","whoami":{"title":"About Me","description":"My background and professional journey."},"projects":{"title":"Projects","description":"My work and engineering experience."},"experience":{"title":"Experience","description":"My professional experience and qualifications."}},
+    "paths": {"label":"QUICK ACCESS","experience":{"title":"Experience","description":"Roles and qualifications"},"projects":{"title":"Projects","description":"Selected engineering work"},"cv":{"title":"Résumé","description":"Download the PDF"}},
     "statement": "I design and build end-to-end digital solutions, from web applications to the infrastructure that powers them.",
     "availability": "Open to career opportunities",
     "name": "Fahad Alshwihani",
@@ -100,15 +100,12 @@
         "Systems Administration"
       ]
     },
-    "techStack": {
-      "label": "Tech Stack",
-      "items": [
-        "React",
-        "Django",
-        "PostgreSQL",
-        "Docker",
-        "Linux"
-      ]
+    "coreTechnologies": {
+      "title": "Core Technologies",
+      "backend": "Backend",
+      "frontend": "Frontend",
+      "databases": "Databases",
+      "infrastructure": "Infrastructure & Tools"
     },
     "location": {
       "label": "Location",
@@ -778,7 +775,7 @@
   "contact": {
     "unified": {
       "intro": "Feel free to reach me through any of the channels below.",
-      "whatsapp": "Contact me directly",
+      "whatsapp": "Chat with me on WhatsApp",
       "linkedin": "My professional profile",
       "github": "Browse my repositories",
       "resume": "Résumé"

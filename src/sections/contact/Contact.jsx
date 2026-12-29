@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
+import PixelArrow from '../../components/ui/PixelAction/PixelArrow';
 import { resume, professionalLinks } from '../../app/professionalProfile';
 import './Contact.css';
 
@@ -20,7 +21,7 @@ export default function Contact() {
   const { t } = useTranslation();
   return (
     <Reveal as="section" preset="section" threshold={0.08} resetOnExit className="contact-section reveal--lightweight" aria-labelledby="contact-title">
-      <div className="contact-terminal">
+      <div className="contact-terminal terminal-surface">
         <div className="contact-terminal-header" dir="ltr" aria-hidden="true">
           <span className="contact-terminal-dots"><i /><i /><i /></span>
           <span>fahad@portfolio:~$</span>
@@ -30,26 +31,30 @@ export default function Contact() {
           <h2 id="contact-title">{t('navigation.contact')}</h2>
           <p className="contact-inquiry-intro">{t('contact.unified.intro')}</p>
           <div className="contact-actions">
-            <a id="contact-whatsapp" className="contact-action"
+            <a id="contact-whatsapp" className="contact-action pixel-action"
               href={professionalLinks.whatsapp} target="_blank" rel="noopener noreferrer">
               <ContactIcon name="chat" />
               <strong>{t('contact.actions.whatsappTitle')}</strong>
               <span>{t('contact.unified.whatsapp')}</span>
+              <PixelArrow />
             </a>
-            <a className="contact-action" href={professionalLinks.linkedin} target="_blank" rel="noopener noreferrer">
+            <a className="contact-action pixel-action" href={professionalLinks.linkedin} target="_blank" rel="noopener noreferrer">
               <ContactIcon name="network" />
               <strong><bdi dir="ltr">LinkedIn</bdi></strong>
               <span>{t('contact.unified.linkedin')}</span>
+              <PixelArrow />
             </a>
-            <a className="contact-action" href={resume.href} download={resume.filename}>
+            <a className="contact-action pixel-action" href={resume.href} download={resume.filename}>
               <ContactIcon name="download" />
               <strong>{t('contact.unified.resume')}</strong>
               <span>{t('contact.actions.resumeSubtitle')}</span>
+              <PixelArrow />
             </a>
-            <a className="contact-action" href={professionalLinks.github} target="_blank" rel="noopener noreferrer">
+            <a className="contact-action pixel-action" href={professionalLinks.github} target="_blank" rel="noopener noreferrer">
               <ContactIcon name="code" />
               <strong><bdi dir="ltr">GitHub</bdi></strong>
               <span>{t('contact.unified.github')}</span>
+              <PixelArrow />
             </a>
           </div>
         </div>

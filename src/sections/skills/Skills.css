@@ -13,18 +13,14 @@
 .capability-list li {
   grid-column: span 2; display: flex; flex-direction: column; align-items: flex-start;
   min-inline-size: 0; padding: clamp(1rem, 2.3vw, 1.65rem);
-  background: #17111e; border: 1px solid #584568;
 }
-.capability-list li:is(:first-child, :last-child) { grid-column: span 3; background: #1d1427; }
+.capability-list li:is(:first-child, :last-child) { grid-column: span 3; --glass-surface: rgb(29 20 39 / .92); }
 .capability-index { color: #d0b4fc; font: .75rem/1.5 var(--font-mono); }
 .capability-diagram { inline-size: min(100%, 15rem); block-size: 4rem; margin-block: .6rem; color: #af8adc; }
 .capability-list h3 { margin: 0; font: 600 clamp(1rem, .95rem + .45vw, 1.35rem)/1.5 var(--font-heading); }
 .capability-list p { margin: .35rem 0; line-height: 1.7; color: #e0d6eb; max-inline-size: 48ch; overflow-wrap: anywhere; }
 .capability-list .capability-stack { color: #c8b5e3; font-size: .82rem; }
-.capability-list a { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35rem; min-block-size: 44px; color: #e8d6ff; text-underline-offset: .25em; margin-block-start: auto; }
-.capability-list a::after { content: '→'; }
-.capability-list:dir(rtl) a::after { content: '←'; }
-.capability-list a:focus-visible { outline: 2px solid #ddc7ff; outline-offset: 3px; }
+.capability-action { display: inline-flex; align-items: center; gap: .65rem; max-inline-size: 100%; padding: .4rem .68rem; position: relative; inset-block-start: .38rem; margin-block: auto .38rem; font-size: .82rem; }
 @media (prefers-reduced-motion: no-preference) {
   .capability-diagram { transition: color 180ms ease; }
 }

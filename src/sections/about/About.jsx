@@ -18,6 +18,13 @@ const certifications = [{
   profileUrl: 'https://www.credly.com/users/fahad-alshwihani',
 }];
 
+const coreTechnologies = {
+  backend: ['Python', 'Django', 'Django REST Framework'],
+  frontend: ['React', 'JavaScript'],
+  databases: ['PostgreSQL', 'MySQL'],
+  infrastructure: ['Linux', 'Nginx', 'Gunicorn', 'Docker', 'Git'],
+};
+
 const Profile = () => {
   const { t, i18n } = useTranslation();
   const dates = new Intl.DateTimeFormat(i18n.resolvedLanguage === 'ar' ? 'ar-SA' : 'en-US', {
@@ -80,6 +87,15 @@ const Profile = () => {
         </div>
 
         <div className="profile-meta">
+          <section className="profile-meta-row" aria-labelledby="core-technologies-title">
+            <h3 id="core-technologies-title" className="profile-meta-label">{t('profile.coreTechnologies.title')}</h3>
+            <dl className="profile-core-tools">
+              {Object.entries(coreTechnologies).map(([group, tools]) => <div key={group}>
+                <dt>{t(`profile.coreTechnologies.${group}`)}</dt>
+                <dd><ul>{tools.map(tool => <li key={tool}><bdi lang="en" dir="ltr">{tool}</bdi></li>)}</ul></dd>
+              </div>)}
+            </dl>
+          </section>
           <div className="profile-meta-row">
             <span className="profile-meta-label">{t('profile.specialization.label')}</span>
             <ul className="profile-meta-list">
