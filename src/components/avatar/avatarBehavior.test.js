@@ -10,16 +10,18 @@ test('gaze coordinates and all pose limits are bounded', () => {
 });
 
 test('neutral, laughing, angry, surprise, yawn and sleeping use distinct facial channels', () => {
-  expect(restPose).toMatchObject({ smile: 0, round: 0, cheek: 0 });
+  expect(restPose).toMatchObject({ round: 0, leftEye: .93, rightEye: .96 });
+  expect(restPose.smile).toBeLessThan(.07);
   expect(restPose.mouth).toBeLessThan(.04);
   expect(expressions.happy.mouth).toBeLessThan(expressions.laughing.mouth);
   expect(expressions.laughing.cheek).toBeGreaterThan(.7);
   expect(expressions.angry.smile).toBeLessThan(-.8);
   expect(expressions.angry.browAngle).toBeGreaterThan(.8);
   expect(expressions.yawning.round).toBeGreaterThan(.9);
-  expect(expressions.yawning.smile).toBeUndefined();
+  expect(expressions.yawning.smile).toBe(0);
   expect(expressions.surprised.leftEye).toBeGreaterThan(1);
-  expect({ ...restPose, ...expressions.sleeping }).toMatchObject({ leftEye: 0, rightEye: 0, smile: 0, cheek: 0, mouth: .006 });
+  expect({ ...restPose, ...expressions.sleeping }).toMatchObject({ leftEye: 0, rightEye: 0, smile: 0, cheek: 0 });
+  expect(expressions.sleeping.mouth).toBeLessThan(.015);
 });
 
 test('a sleeping activation first wakes with a closed mouth before greeting and returning to rest', () => {
@@ -35,7 +37,7 @@ test('a sleeping activation first wakes with a closed mouth before greeting and 
   advance(start + 520, start + 1200);
   expect(model.current.smile).toBeGreaterThan(.5);
   advance(start + 1220, start + 2850);
-  expect(model.current.smile).toBe(0);
+  expect(model.current.smile).toBe(restPose.smile);
 });
 
 test('mouse gaze leads head, returns at timeout, and settles without continuous work', () => {
@@ -50,13 +52,22 @@ test('mouse gaze leads head, returns at timeout, and settles without continuous 
   expect(model.step(3170, .02)).toBe(false);
 });
 
-test('blink is scheduled and interpolates both independent openings', () => {
+test('blink closes quickly, then gradually restores both asymmetric resting apertures', () => {
   const model = createAvatarBehavior(0, false, () => 0);
+  const sample = offset => {
+    model.step(timing.blinkMin + offset, .012);
+    return model.current.leftEye / restPose.leftEye;
+  };
   expect(model.next(0)).toBe(timing.blinkMin);
-  model.step(timing.blinkMin, .016);
-  model.step(timing.blinkMin + 80, .05);
-  expect(model.current.leftEye).toBeLessThan(.6);
-  expect(model.current.leftEye).toBe(model.current.rightEye);
+  for (let offset = 0; offset <= 72; offset += 12) sample(offset);
+  expect(model.current.leftEye).toBeLessThan(.2);
+  expect(model.current.rightEye).toBeLessThan(.2);
+  for (let offset = 84; offset <= 132; offset += 12) sample(offset);
+  expect(model.current.leftEye).toBeGreaterThan(.22);
+  expect(model.current.leftEye).toBeLessThan(restPose.leftEye);
+  for (let offset = 144; offset <= 432; offset += 12) sample(offset);
+  expect(model.current.leftEye).toBe(restPose.leftEye);
+  expect(model.current.rightEye).toBe(restPose.rightEye);
 });
 
 test('touch reacts to scroll direction, fast scroll, then later switches to mouse without remount', () => {
@@ -67,6 +78,7 @@ test('touch reacts to scroll direction, fast scroll, then later switches to mous
   model.scroll(-160, 20, 140);
   model.step(160, .05);
   expect(model.current.gazeY).toBeLessThan(0);
+  expect(model.current.pitch).toBeLessThan(0);
   expect(model.expression).toBe('surprise');
   expect(model.current.round).toBeGreaterThan(.2);
   model.setInput('mouse');
@@ -74,6 +86,29 @@ test('touch reacts to scroll direction, fast scroll, then later switches to mous
   model.pointer(-1, 0, 190);
   model.step(206, .04);
   expect(model.current.gazeX).toBeLessThan(0);
+});
+
+test('yawn gets heavy lids before opening and closes before completing recovery', () => {
+  const m = createAvatarBehavior(0, true, () => .25);
+  const advance = (from, to) => {
+    for (let t = from; t <= to; t += 10) m.step(timing.yawnAt + t, .01);
+  };
+  advance(-500, -10);
+  const drowsyEye = m.current.leftEye;
+  advance(0, 240);
+  expect(m.current.leftEye).toBeLessThan(drowsyEye);
+  expect(m.current.mouth).toBeLessThan(.08);
+  advance(250, 1160);
+  expect(m.current.mouth).toBeGreaterThan(.72);
+  expect(m.current.lowerJaw).toBeGreaterThan(.2);
+  expect(m.current.leftEye).toBeLessThan(.22);
+  advance(1170, 1900);
+  expect(m.current.mouth).toBeLessThan(.25);
+  expect(m.current.leftEye).toBeLessThan(drowsyEye);
+  advance(1910, 2950);
+  expect(m.expression).toBe('');
+  expect(m.current.lowerJaw).toBe(restPose.lowerJaw);
+  expect(m.current.mouth).toBeCloseTo(expressions.drowsy.mouth, 2);
 });
 
 test('activation overrides hover, hover is cooled down, and idle can smile autonomously', () => {

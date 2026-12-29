@@ -79,7 +79,7 @@ def prepare(source, target, review):
     base = original.copy()
     for i, cut in enumerate([(176, 201, 249, 249), (271, 206, 345, 256), (179, 172, 242, 197), (282, 174, 341, 200)]):
         smooth_skin(base, cut, forehead=i > 1)
-    atlas = Image.new("RGBA", (384, 288))
+    atlas = Image.new("RGBA", (384, 352))
     for i in range(2):
         atlas.paste(iris_sprite(original, IRISES[i]), (240 + i * 34, 88))
         atlas.paste(brow_sprite(original, BROWS[i], i), (240, i * 28))
@@ -87,7 +87,16 @@ def prepare(source, target, review):
     # jaw contour or expression-specific cheeks are painted over the base.
     atlas.paste(original.crop((218, 298, 297, 330)).resize((104, 42), Image.Resampling.LANCZOS), (240, 218))
     surprise = next(image for info, image in sources if info["pixelSha"].startswith("ab17e214f4e24478"))
-    atlas.paste(surprise.crop((230, 320, 282, 363)).resize((64, 48), Image.Resampling.LANCZOS), (310, 128))
+    # Source #02 cavity plus its lip rim, traced outside the lower lip but
+    # inside the moustache and cheeks. Keep baked lighting, not a vector rim.
+    cavity_box = (224, 312, 287, 367)
+    cavity = surprise.crop(cavity_box)
+    rim_mask = Image.new("L", surprise.size)
+    ImageDraw.Draw(rim_mask).polygon([(238,315),(249,312),(263,313),(273,319),(280,331),
+                                    (283,345),(278,356),(269,363),(255,365),
+                                    (242,362),(233,356),(229,346),(230,331)], fill=255)
+    cavity.putalpha(rim_mask.crop(cavity_box).filter(ImageFilter.GaussianBlur(2.2)))
+    atlas.paste(cavity.resize((64, 56), Image.Resampling.LANCZOS), (310, 128))
     closed = next(image for info, image in sources if info["pixelSha"].startswith("f75ae02db90b9d5b"))
     # Straighten the inner lip band using the fitted contour of #03. This
     # discards its sad corners, eyebrows, beard, and jaw geometry.
@@ -126,6 +135,21 @@ def prepare(source, target, review):
             a = matte.getpixel((i,j)) * max(0, min(1, (133-r)/46))
             whiskers.putpixel((i,j),(r,g,b,round(a)))
     base.paste(whiskers, (194, 279), whiskers)
+    # One jaw-depth accent for the open round poses. Move real cheek/chin/
+    # central beard shading internally, pinning the sides and bottom to #01.
+    # This does not project new silhouette geometry or repaint the moustache.
+    jaw_box = (204, 320, 307, 379)
+    jaw = base.crop(jaw_box)
+    for j in range(jaw.height):
+        for i in range(jaw.width):
+            dx = min(1, abs(i - jaw.width / 2) / (jaw.width / 2))
+            v = j / (jaw.height - 1)
+            shift = 8 * (1 - dx**2) * math.sin(math.pi * v)**1.35
+            jaw.putpixel((i,j), base.getpixel((204+i, round(320+j-shift))))
+    mask = Image.new("L", jaw.size)
+    ImageDraw.Draw(mask).ellipse((6, 2, jaw.width-7, jaw.height-3), fill=255)
+    jaw.putalpha(mask.filter(ImageFilter.GaussianBlur(6)))
+    atlas.paste(jaw, (240, 288))
     atlas.paste(base.crop(CROP).resize((240, 240), Image.Resampling.LANCZOS), (0, 0))
     atlas.save(target / "avatar-face.webp", method=6, lossless=True)
     atlas.save(review / "avatar-face-atlas.png")
