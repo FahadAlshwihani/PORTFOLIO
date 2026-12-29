@@ -46,9 +46,9 @@ export default function HeroSection() {
       <p id="hero-card-identity" className="visually-hidden">{t('hero.name')} — {t('hero.positioning')}. {t('hero.statement')}</p>
       <nav className="hero-paths" aria-labelledby="hero-path-label">
         <h2 id="hero-path-label">{t('hero.paths.label')}</h2>
-        <ul>{heroPaths.map(({ id, name, section }) => <li key={id}>
+        <ul>{heroPaths.map(({ id, section }) => <li key={id}>
           <Link className="hero-path" to={sectionDestination(section)} state={sectionFocus}>
-            <code dir="ltr">./{name || id}</code>
+            <code dir="ltr">./{section}</code>
             <span className="hero-path-title">{t(`hero.paths.${id}.title`)}</span>
             <span className="hero-path-summary">{t(`hero.paths.${id}.description`)}</span>
             <svg className="hero-path-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 12 12" shapeRendering="crispEdges">

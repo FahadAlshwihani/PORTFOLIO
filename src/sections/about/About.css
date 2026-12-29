@@ -37,7 +37,7 @@
 
 .profile-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: clamp(3rem, 6vw, 6rem);
   max-width: 1200px;
   margin-inline: auto;

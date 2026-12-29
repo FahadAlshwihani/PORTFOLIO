@@ -9,5 +9,3 @@ export const professionalLinks = {
   linkedin: 'https://www.linkedin.com/in/fahad-alshwihani/',
   whatsapp: 'https://wa.me/966509739309',
 };
-
-export const projectInquiryUrl = message => `${professionalLinks.whatsapp}?text=${encodeURIComponent(message)}`;

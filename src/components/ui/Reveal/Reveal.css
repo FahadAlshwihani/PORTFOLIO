@@ -69,3 +69,7 @@
     filter: none !important;
   }
 }
+.reveal.reveal--lightweight { filter: none; transition-property: opacity, transform; }
+.reveal:focus-within, .profile-section:focus-within {
+  opacity: 1; transform: none; filter: none; transition: none;
+}

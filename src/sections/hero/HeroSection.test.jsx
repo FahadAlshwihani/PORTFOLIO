@@ -6,7 +6,6 @@ import en from '../../i18n/locales/en.json';
 import ar from '../../i18n/locales/ar.json';
 import HeroSection from './HeroSection';
 import { matchCommands } from '../../components/commands/commandRegistry';
-import { professionalLinks, projectInquiryUrl } from '../../app/professionalProfile';
 
 jest.mock('../../components/ui/Lanyard/Lanyard', () => () => null);
 
@@ -18,15 +17,12 @@ test.each([['en', en], ['ar', ar]])('%s Hero paths navigate to their registered 
   render(<I18nextProvider i18n={i18n}><MemoryRouter><HeroSection /><Location /></MemoryRouter></I18nextProvider>);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(translation.hero.name);
   const links = screen.getAllByRole('link');
-  for (const [index, section] of ['contact', 'projects', 'experience'].entries()) {
+  for (const [index, section] of ['about', 'projects', 'experience'].entries()) {
     expect(links[index]).toHaveAttribute('href', `/#${section}`);
     fireEvent.click(links[index]);
     expect(screen.getByText(`#${section}`)).toBeInTheDocument();
   }
-  expect(screen.getByText(translation.hero.paths.startProject.title)).toBeInTheDocument();
-  expect(matchCommands('start-project', i18n.t)[0].section).toBe('contact');
+  expect(screen.getByText(translation.hero.paths.whoami.title)).toBeInTheDocument();
+  expect(matchCommands('about', i18n.t)[0].section).toBe('about');
   expect(matchCommands('contact', i18n.t)[0].id).toBe('contact');
-  const inquiry = new URL(projectInquiryUrl(translation.contact.projectInquiry.message));
-  expect(inquiry.origin + inquiry.pathname).toBe(professionalLinks.whatsapp);
-  expect(inquiry.searchParams.get('text')).toBe(translation.contact.projectInquiry.message);
 });

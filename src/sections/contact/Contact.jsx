@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
-import { resume, professionalLinks, projectInquiryUrl } from '../../app/professionalProfile';
+import { resume, professionalLinks } from '../../app/professionalProfile';
 import './Contact.css';
 
 const icons = {
@@ -19,7 +19,7 @@ function ContactIcon({ name }) {
 export default function Contact() {
   const { t } = useTranslation();
   return (
-    <Reveal as="section" once className="contact-section" aria-labelledby="contact-title">
+    <Reveal as="section" preset="section" threshold={0.08} resetOnExit className="contact-section reveal--lightweight" aria-labelledby="contact-title">
       <div className="contact-terminal">
         <div className="contact-terminal-header" dir="ltr" aria-hidden="true">
           <span className="contact-terminal-dots"><i /><i /><i /></span>
@@ -31,7 +31,7 @@ export default function Contact() {
           <p className="contact-inquiry-intro">{t('contact.unified.intro')}</p>
           <div className="contact-actions">
             <a id="contact-whatsapp" className="contact-action"
-              href={projectInquiryUrl(t('contact.projectInquiry.message'))} target="_blank" rel="noopener noreferrer">
+              href={professionalLinks.whatsapp} target="_blank" rel="noopener noreferrer">
               <ContactIcon name="chat" />
               <strong>{t('contact.actions.whatsappTitle')}</strong>
               <span>{t('contact.unified.whatsapp')}</span>
@@ -43,7 +43,8 @@ export default function Contact() {
             </a>
             <a className="contact-action" href={resume.href} download={resume.filename}>
               <ContactIcon name="download" />
-              <strong>{t('contact.actions.resumeSubtitle')}</strong>
+              <strong>{t('contact.unified.resume')}</strong>
+              <span>{t('contact.actions.resumeSubtitle')}</span>
             </a>
             <a className="contact-action" href={professionalLinks.github} target="_blank" rel="noopener noreferrer">
               <ContactIcon name="code" />

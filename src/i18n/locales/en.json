@@ -47,7 +47,6 @@
     "move": "select", "run": "run command",
     "labels": {
       "home": "Go to home", "skills": "View engineering capabilities", "whatsapp": "Find WhatsApp in Contact",
-      "startProject": "Discuss a project",
       "copyPortfolio": "Copy portfolio URL", "copyGithub": "Copy GitHub URL", "copyLinkedin": "Copy LinkedIn URL", "copyCredential": "Copy credential verification URL",
       "whoami": "About Fahad", "projects": "View projects", "experience": "Work experience",
       "certifications": "Professional certifications", "cv": "Download résumé", "contact": "Get in touch",
@@ -57,13 +56,13 @@
   },
   "notFound": {"title": "Route not found", "description": "This address doesn’t point to a portfolio page.", "home": "Return home"},
   "seo": {
-    "description": "Explore Fahad Alshwihani’s web applications, backend systems, and production work. Get in touch about a project or professional opportunity.",
+    "description": "Fahad Alshwihani’s engineering portfolio, covering full-stack development, backend architecture, and production infrastructure.",
     "h1": "Fahad Alshwihani — Computer Engineer · Full-Stack Developer · Infrastructure & Systems"
   },
   "hero": {
-    "paths": {"label":"SELECT YOUR PATH_","startProject":{"title":"Have a project in mind?","description":"Let's build something together."},"projects":{"title":"Explore my work","description":"Projects and engineering solutions."},"experience":{"title":"Looking to hire?","description":"Experience and qualifications."}},
+    "paths": {"label":"SELECT YOUR PATH_","whoami":{"title":"About Me","description":"My background and professional journey."},"projects":{"title":"Projects","description":"My work and engineering experience."},"experience":{"title":"Experience","description":"My professional experience and qualifications."}},
     "statement": "I design and build end-to-end digital solutions, from web applications to the infrastructure that powers them.",
-    "availability": "Open to projects, collaborations & opportunities",
+    "availability": "Open to career opportunities",
     "name": "Fahad Alshwihani",
     "positioning": "Computer Engineer · Full-Stack Developer",
     "flipLabel": "Flip Fahad’s card",
@@ -77,8 +76,8 @@
   },
   "profile": {
     "eyebrow": "Profile",
-    "lede": "I build solutions and manage the systems that power them.",
-    "paragraphs": [[{"t":"I’m Fahad, a Computer Engineer and Full-Stack Developer working across web applications, backend systems, and IT infrastructure."}],[{"t":"I focus on secure, scalable, and maintainable software, from system design and database architecture to deployment and production operations."}]],
+    "lede": "Software engineering and systems operations",
+    "paragraphs": [[{"t":"I’m Fahad Alshwihani, a Computer Engineer and Full-Stack Developer. I work on web applications and internal systems, from application architecture and database design to deployment and operation."}],[{"t":"I develop backend systems with Python, Django, and Django REST Framework, and build interfaces with JavaScript and React. My work includes REST API design, relational data modeling with PostgreSQL and MySQL, and implementing authentication and authorization."}],[{"t":"I administer Linux production environments, including Nginx and Gunicorn configuration and application deployment. I troubleshoot operational issues and use backups as part of keeping those systems dependable."}],[{"t":"Alongside software and infrastructure work, I’m developing my knowledge of cloud computing. I hold the AWS Certified Cloud Practitioner credential, which covers cloud fundamentals."}]],
     "certifications": {
       "title": "Professional Certifications",
       "exam": "Exam",
@@ -756,34 +755,34 @@
     }
   },
   "capabilities": {
-    "title": "Engineering capabilities",
-    "evidence": "See it in practice:",
+    "title": "Areas of Expertise",
+    "evidence": "Related project:",
     "web": {
-      "title": "Full-Stack Web Development",
-      "description": "Build responsive interfaces backed by the application services that support day-to-day work."
+      "title": "Web Application Engineering",
+      "description": "Developing integrated web applications and connecting responsive interfaces to backend systems."
     },
     "backend": {
-      "title": "Backend Systems & APIs",
-      "description": "Design REST APIs and relational data models, with access organized around user roles."
+      "title": "Backend Engineering",
+      "description": "Designing APIs and databases and implementing authentication and authorization."
     },
     "deployment": {
-      "title": "Infrastructure & Deployment",
-      "description": "Deploy applications on Linux, configure web servers, and maintain production environments."
+      "title": "IT Infrastructure & Systems Administration",
+      "description": "Administering Linux servers, deploying applications, and maintaining production environments."
     },
     "business": {
-      "title": "Business Systems & Automation",
-      "description": "Build practical tools for recurring work, such as publishing site content, tracking service requests, and managing email workflows."
+      "title": "Internal Systems & Process Automation",
+      "description": "Developing internal systems for publishing, request tracking, and automated email workflows."
     }
   },
   "clipboard": {"success":"Link copied.","failure":"Automatic copy was unavailable. Copy the link manually.","manual":"Link to copy manually"},
   "contact": {
     "unified": {
-      "intro": "Have a project in mind or want to talk about a role? Start a project conversation on WhatsApp, or reach me on LinkedIn about hiring or collaboration.",
-      "whatsapp": "Discuss a project",
-      "github": "Browse my projects",
-      "linkedin": "Hiring and professional collaboration"
+      "intro": "Feel free to reach me through any of the channels below.",
+      "whatsapp": "Contact me directly",
+      "linkedin": "My professional profile",
+      "github": "Browse my repositories",
+      "resume": "Résumé"
     },
-    "projectInquiry": {"intro":"Have an idea or a project in mind? Let’s discuss what you need and how we can turn it into a technical solution.","title":"Discuss a project","message":"Hi Fahad, I have a project I'd like to discuss with you."},
     "intro": {
       "status": "Launching communication interface..."
     },
@@ -791,8 +790,7 @@
       "name": "Fahad Alshwihani",
       "role": "Full-Stack Engineer",
       "location": "Saudi Arabia",
-      "status": "Open to projects, collaborations & opportunities",
-      "opportunities": ["software development projects","freelance projects","technical collaboration","professional and career opportunities"]
+      "status": "Open to career opportunities"
     },
     "actions": {
       "resumeTitle": "Resume.pdf",

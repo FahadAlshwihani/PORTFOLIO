@@ -9,7 +9,6 @@ export const commands = [
   { id: 'certifications', aliases: ['aws', 'credly', 'credentials'], section: 'certifications' },
   { id: 'cv', aliases: ['resume', 'pdf'], download: resume },
   { id: 'contact', aliases: ['connect', 'reach'], section: 'contact' },
-  { id: 'startProject', name: 'start-project', aliases: ['freelance', 'collaboration', 'مشروع', 'تعاون', 'عمل حر'], section: 'contact' },
   { id: 'github', aliases: ['git', 'repositories'], external: professionalLinks.github },
   { id: 'linkedin', aliases: ['social', 'network'], external: professionalLinks.linkedin },
   { id: 'whatsapp', aliases: ['chat', 'message', 'واتساب'], section: 'contact-whatsapp' },
@@ -22,7 +21,7 @@ export const commands = [
   { id: 'help', aliases: ['?', 'commands'], showAll: true },
 ];
 
-export const heroPaths = ['startProject', 'projects', 'experience'].map(id => commands.find(command => command.id === id));
+export const heroPaths = ['whoami', 'projects', 'experience'].map(id => commands.find(command => command.id === id));
 export const sectionDestination = section => `/#${section}`;
 export const sectionFocus = { commandFocus: true };
 

@@ -20,7 +20,7 @@ const diagrams = {
 
 export default function Skills() {
   const { t } = useTranslation();
-  return <Reveal as="section" threshold={0.1} once className="skills-section" aria-labelledby="capabilities-title">
+  return <Reveal as="section" preset="section" threshold={0.08} resetOnExit className="skills-section reveal--lightweight" aria-labelledby="capabilities-title">
     <div className="skills-container">
       <p className="skills-eyebrow"><bdi dir="ltr">$ ls capabilities/</bdi></p>
       <h2 id="capabilities-title" className="skills-title">{t('capabilities.title')}</h2>

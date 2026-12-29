@@ -13,7 +13,8 @@ test.each([['en', en], ['ar', ar]])('%s terminal presents one project draft and 
   const links = screen.getAllByRole('link');
   const drafts = links.filter(link => link.href.startsWith(professionalLinks.whatsapp));
   expect(drafts).toHaveLength(1);
-  expect(new URL(drafts[0].href).searchParams.get('text')).toBe(translation.contact.projectInquiry.message);
+  expect(drafts[0].href).toBe(professionalLinks.whatsapp);
+  expect(drafts[0]).toHaveAccessibleName(new RegExp(translation.contact.unified.whatsapp));
   expect(drafts[0]).toHaveAttribute('rel', 'noopener noreferrer');
   expect(screen.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('href', professionalLinks.linkedin);
   expect(links.find(link => link.hasAttribute('download'))).toHaveAttribute('download', resume.filename);
