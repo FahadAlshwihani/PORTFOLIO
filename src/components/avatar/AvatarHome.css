@@ -1,6 +1,7 @@
 .avatar-home {
+  --avatar-top: max(.75rem, env(safe-area-inset-top));
   position: absolute;
-  inset-block-start: max(.75rem, env(safe-area-inset-top));
+  inset-block-start: var(--avatar-top);
   left: 50%;
   translate: -50% 0;
   inline-size: 60px;
@@ -11,6 +12,19 @@
   border-radius: .25rem;
   -webkit-user-select: none;
   user-select: none;
+}
+/* The fixed header is intentionally transparent. Feather only the space
+   behind the character so the rope and scrolling text recede without adding
+   a badge, full-width navbar surface, or blur. */
+.avatar-home::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(-1 * var(--avatar-top)) -1.4rem;
+  inset-inline: -1.5rem;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 50% 93% at 50% 18%,
+    rgb(15 9 23 / .95) 0 39%, rgb(15 9 23 / .82) 65%, transparent 96%);
 }
 .avatar-home :is(img, canvas) {
   grid-area: 1 / 1;
@@ -24,7 +38,7 @@
 .avatar-home[data-avatar-live] img { visibility: hidden; }
 .avatar-home:focus-visible { outline: 2px solid #ecd8ff; outline-offset: 2px; }
 @media (max-width: 600px), (max-height: 460px) {
-  .avatar-home { inline-size: 48px; block-size: 48px; inset-block-start: max(.875rem, env(safe-area-inset-top)); }
+  .avatar-home { --avatar-top: max(.875rem, env(safe-area-inset-top)); inline-size: 48px; block-size: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .avatar-home[data-avatar-live] canvas { visibility: hidden; }
