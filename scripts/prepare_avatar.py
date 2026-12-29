@@ -78,7 +78,8 @@ def brow_sprite(image, box, index):
 
 
 def prepare(source, target, review):
-    targets = [item for item in load_stickers(source) if item[0]["pixelSha"].startswith("acd75e264023e370")]
+    sources = load_stickers(source)
+    targets = [item for item in sources if item[0]["pixelSha"].startswith("acd75e264023e370")]
     if len(targets) != 1:
         raise ValueError("Original clean smile missing or changed; re-register before replacing.")
     original = targets[0][1]
@@ -100,6 +101,26 @@ def prepare(source, target, review):
     mouth = original.crop(MOUTH)
     mouth.putalpha(mask_rect(mouth.size, 3))
     atlas.paste(mouth.resize((134, 61), Image.Resampling.LANCZOS), (240, 218))
+    # Only the rounded interior/lower lip of #02, not the moustache, skin
+    # silhouette, or jaw. This canonical resampling aligns cavity center and
+    # edges; Canvas morphs the aperture instead of crossfading complete mouths.
+    surprise = next(image for info, image in sources if info["pixelSha"].startswith("ab17e214f4e24478"))
+    atlas.paste(surprise.crop((230, 320, 282, 363)).resize((64, 48), Image.Resampling.LANCZOS), (310, 128))
+    # Skin-colored backing behind the narrowed mouth. Do not touch the nose,
+    # moustache or beard outside this local cavity.
+    skin = original.crop((189, 292, 325, 350))
+    for j in range(skin.height):
+        for i in range(skin.width):
+            t = i / (skin.width - 1)
+            # Sample undisturbed cheek tones and fall off in luminance toward
+            # the chin. Sampling the same row at the jaw introduces scarf red.
+            a, b = original.getpixel((199, 278)), original.getpixel((310, 278))
+            mod = .99 - .15 * (j / (skin.height - 1)) + .025 * math.sin(math.pi*t)
+            skin.putpixel((i,j), tuple(min(255, round((v*(1-t)+w*t)*mod)) for v,w in zip(a[:3],b[:3])) + (255,))
+    mask = Image.new("L", skin.size)
+    ImageDraw.Draw(mask).polygon([(9,6),(126,6),(128,17),(107,38),(82,54),(55,54),(28,38),(7,17)], fill=255)
+    skin.putalpha(mask.filter(ImageFilter.GaussianBlur(4)))
+    atlas.paste(skin.resize((128, 42), Image.Resampling.LANCZOS), (240, 176))
     atlas.save(target / "avatar-face.webp", method=6, lossless=True)
     atlas.save(review / "avatar-face-atlas.png")
     static.save(review / "avatar-selected-base.png")
