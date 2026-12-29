@@ -206,3 +206,5 @@ Added a centered bilingual Home control with a demand-rendered facial rig source
 Phase 12.1 refines visible pitch/yaw, registers the original round mouth interior, adds calm inactivity and wake-up stages, and responds to meaningful interactions using geometry only. See the [Phase 12.1 notes](phase-twelve-living-avatar.md#phase-121--expressive-motion-and-personality) for measured results, recordings and open verification.
 
 Phase 12.2 removes whole-head compression and the smile from the neutral texture, introduces distinct coordinated expressions, and keeps sleeping relaxed until the waking transition completes. See the [Phase 12.2 visual review](phase-twelve-living-avatar.md#phase-122--stable-head-and-independent-expressions) for measurements, browser evidence, and pending physical-device acceptance.
+
+Phase 12.3 retains the rigid 2.5D head and polishes rim/jaw coordination, expression timing, and local header contrast. See the [final local visual review](phase-twelve-living-avatar.md#phase-123--final-facial-and-composition-polish). It is ready for owner visual acceptance; production gates remain open.

@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw
 
 parser = argparse.ArgumentParser()
 parser.add_argument("review", type=Path)
+parser.add_argument("--baseline", type=Path, help="Previous browser captures with the same lab framing")
 args = parser.parse_args()
 root = args.review
 names = "neutral happy laughing angry thinking focused surprised bored drowsy yawning sleeping waking wink".split()
@@ -20,6 +21,19 @@ for i, name in enumerate(names):
         sheet.paste(src.crop((758, 115, 806, 163)), (x+249, y+92))
     pen.text((x+12, y+8), name.capitalize(), fill="white")
 sheet.save(root / "expression-contact-sheet.jpg", quality=94)
+
+if args.baseline:
+    changed = "neutral happy thinking focused surprised bored yawning".split()
+    sheet = Image.new("RGB", (7 * 146, 348), "#18121e")
+    pen = ImageDraw.Draw(sheet)
+    for i, name in enumerate(changed):
+        pen.text((i*146 + 10, 6), name.capitalize(), fill="white")
+        for j, folder in enumerate((args.baseline, root)):
+            with Image.open(folder / f"expression-{name}.jpg") as src:
+                crop = src.crop((24, 115, 344, 435)).resize((139, 139), Image.Resampling.LANCZOS)
+                sheet.paste(crop, (i*146 + 3, j*163 + 24))
+            pen.text((i*146 + 10, j*163 + 166), f"Phase 12.{2+j}", fill="white")
+    sheet.save(root / "expression-comparison.jpg", quality=94)
 
 poses = "neutral left right up down upper-left upper-right lower-left lower-right".split()
 def silhouette_size(image):
