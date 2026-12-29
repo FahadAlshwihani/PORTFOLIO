@@ -1,4 +1,5 @@
 import { clampParameter, limit, restPose } from './faceRig';
+import { expressions } from './expressions';
 
 export const timing = Object.freeze({
   blinkMin: 3400, blinkRange: 3400, blink: 168,
@@ -8,23 +9,23 @@ export const timing = Object.freeze({
   selectionCooldown: 950, acknowledgment: 1200, scrollBurst: 200,
 });
 
-export const sleepingPose = { leftEye: 0, rightEye: 0, pitch: .40, roll: .16, smile: .11, mouth: .02 };
-export const drowsyPose = { leftEye: .54, rightEye: .58, pitch: .24, roll: .10, smile: .16, mouth: .13 };
 const reactions = {
-  greeting: { priority: 4, duration: 920, pose: { smile: .83, mouth: .52, leftBrow: .54, rightBrow: .3, pitch: .22 } },
-  hover: { priority: 3, duration: 740, pose: { smile: .73, mouth: .48, rightBrow: .3 } },
-  surprise: { priority: 3, duration: 710, pose: { mouth: .62, round: .9, leftBrow: .73, rightBrow: .73, leftEye: 1.09, rightEye: 1.09 } },
-  focus: { priority: 2, duration: 1150, pose: { leftEye: .81, rightEye: .91, leftBrow: .35, mouth: .22 } },
-  acknowledgment: { priority: 3, duration: 570, pose: { smile: .56, leftBrow: .35, rightBrow: .18 } },
-  palette: { priority: 3, duration: 880, pose: { leftBrow: .50, rightBrow: .27, smile: .41 } },
-  yawn: { priority: 1, duration: 2050, pose: { leftEye: .10, rightEye: .12, mouth: .86, round: .95, pitch: -.19, roll: -.19 } },
-  smile: { priority: 1, duration: 950, pose: { smile: .62, mouth: .42, leftBrow: .24 } },
-  laugh: { priority: 1, duration: 750, pose: { smile: .91, mouth: .88, leftEye: .62, rightEye: .65 } },
-  wink: { priority: 1, duration: 375, pose: { rightEye: .035, rightBrow: .35, smile: .7 } },
-  glance: { priority: 1, duration: 850, pose: { gazeX: -.42, gazeY: .3, yaw: -.14 } },
+  greeting: { priority: 4, duration: 920, pose: { ...expressions.happy, leftBrow: .33, rightBrow: .23, pitch: .10 } },
+  hover: { priority: 3, duration: 740, pose: expressions.happy },
+  surprise: { priority: 3, duration: 710, pose: expressions.surprised },
+  focus: { priority: 2, duration: 1150, pose: expressions.focused },
+  acknowledgment: { priority: 3, duration: 570, pose: { smile: .39, leftBrow: .24, rightBrow: .12 } },
+  palette: { priority: 3, duration: 880, pose: { leftBrow: .50, rightBrow: .12, asymmetry: -.16 } },
+  yawn: { priority: 1, duration: 2050, pose: expressions.yawning },
+  smile: { priority: 1, duration: 950, pose: expressions.happy },
+  laugh: { priority: 1, duration: 750, pose: expressions.laughing },
+  wink: { priority: 1, duration: 375, pose: expressions.wink },
+  glance: { priority: 1, duration: 850, pose: expressions.thinking },
 };
 const idleReactions = ['smile', 'glance', 'wink', 'smile', 'laugh'];
 const keys = Object.keys(restPose);
+const mouthKeys = ['smile', 'mouth', 'round', 'cheek'];
+const closedRelease = 105;
 
 export function getPointerGaze(px, py, rect, viewportWidth, viewportHeight) {
   const cy = rect.top + rect.height / 2;
@@ -50,6 +51,7 @@ export function createAvatarBehavior(now, coarse = false, random = Math.random) 
   let lastActive = now, wakeUntil = 0, yawned = false;
   let lastAck = -Infinity, lastFocus = -Infinity, lastScroll = -Infinity, speed = 0, fast = false;
   let mood = 'attentive';
+  let mouthReleaseUntil = 0;
 
   const activity = time => {
     if (mood === 'sleeping' || mood === 'drowsy') {
@@ -57,7 +59,7 @@ export function createAvatarBehavior(now, coarse = false, random = Math.random) 
       blinkAt = wakeUntil + timing.blinkMin;
       blinkUntil = 0;
     }
-    if (reaction?.name === 'yawn') reaction = null;
+    if (reaction?.name === 'yawn') { reaction = null; mouthReleaseUntil = time + closedRelease; }
     mood = wakeUntil > time ? 'waking' : 'attentive';
     lastActive = time;
     yawned = false;
@@ -66,7 +68,13 @@ export function createAvatarBehavior(now, coarse = false, random = Math.random) 
   const react = (name, time) => {
     const config = reactions[name];
     if (reaction && reaction.until > time && reaction.priority >= config.priority) return false;
-    reaction = { ...config, name, start: time, until: time + config.duration };
+    const start = Math.max(time, wakeUntil);
+    // Greeting cannot blend directly into an open round cavity. Close the
+    // current aperture before moving the corners into the next configuration.
+    if (current.mouth > .18 && (current.round > .4) !== ((config.pose.round || 0) > .4)) {
+      mouthReleaseUntil = time + closedRelease;
+    }
+    reaction = { ...config, name, start, until: start + config.duration };
     return true;
   };
   const track = (x, y, until) => { gx = limit(x); gy = limit(y); trackUntil = until; };
@@ -117,7 +125,7 @@ export function createAvatarBehavior(now, coarse = false, random = Math.random) 
       lastScroll = time;
       const sample = Math.min(6, Math.abs(delta) / Math.max(16, Math.min(80, elapsed)));
       speed = speed * .53 + sample * .47;
-      track(0, Math.sign(delta) * Math.min(.98, .54 + speed * .22), time + timing.scrollHold);
+      track(0, Math.sign(delta) * Math.min(.77, .36 + speed * .19), time + timing.scrollHold);
       if (!fast && speed > timing.fastScroll && time - lastSurprise > timing.surpriseCooldown && react('surprise', time)) {
         lastSurprise = time;
       }
@@ -143,23 +151,28 @@ export function createAvatarBehavior(now, coarse = false, random = Math.random) 
         idleAt = time + timing.idleMin + timing.idleRange * random();
       }
       Object.assign(target, restPose);
-      if (mood === 'relaxed') Object.assign(target, { pitch: .07, roll: .06, leftEye: .89, rightEye: .92, mouth: .23 });
-      if (mood === 'drowsy') Object.assign(target, drowsyPose);
-      if (mood === 'sleeping') Object.assign(target, sleepingPose);
-      if (tracking) {
+      if (mood === 'relaxed') Object.assign(target, expressions.bored);
+      if (mood === 'drowsy') Object.assign(target, expressions.drowsy);
+      if (mood === 'sleeping') Object.assign(target, expressions.sleeping);
+      if (mood === 'waking') {
+        const remaining = (wakeUntil - time) / timing.waking;
+        for (const key in expressions.waking) target[key] += (expressions.waking[key] - target[key]) * remaining;
+      }
+      if (tracking && mood !== 'sleeping') {
         target.gazeX = gx;
         target.gazeY = gy;
         target.yaw = .96 * gx;
-        target.pitch = .97 * gy;
+        target.pitch = (mood === 'waking' ? .45 : .97) * gy;
         target.roll = -.30 * gx;
       }
-      if (mood !== 'sleeping' && reaction && (!tracking || reaction.priority > 1)) {
+      if (mood !== 'waking' && mood !== 'sleeping' && reaction && time >= reaction.start && (!tracking || reaction.priority > 1)) {
         if (reaction.name === 'yawn') {
           const t = (time - reaction.start) / reaction.duration;
           const envelope = Math.min(1, t * 4, (1 - t) * 3);
           for (const key in reaction.pose) target[key] += (reaction.pose[key] - target[key]) * envelope;
         } else Object.assign(target, reaction.pose);
       }
+      if (time < mouthReleaseUntil) for (const key of mouthKeys) target[key] = restPose[key];
       if (mood !== 'sleeping' && time < blinkUntil) {
         const duration = mood === 'drowsy' ? 395 : mood === 'relaxed' ? 260 : timing.blink;
         const phase = Math.max(0, 1 - (blinkUntil - time) / duration);
@@ -174,7 +187,7 @@ export function createAvatarBehavior(now, coarse = false, random = Math.random) 
         if (Math.abs(gap) < .002) { current[key] = dest; continue; }
         movement = true;
         const rate = key.includes('Eye') ? (mood === 'waking' || mood === 'sleeping' ? 5 : 31)
-          : key.startsWith('gaze') ? (tracking ? 23 : 12) : 8.5;
+          : key.startsWith('gaze') ? (tracking ? 23 : 12) : time < mouthReleaseUntil && mouthKeys.includes(key) ? 24 : 8.5;
         current[key] += gap * (1 - Math.exp(-rate * dt));
       }
       return movement || (mood !== 'sleeping' && time < blinkUntil) || reaction?.name === 'yawn';
@@ -185,6 +198,7 @@ export function createAvatarBehavior(now, coarse = false, random = Math.random) 
       const boundary = [timing.relaxed, timing.drowsy, timing.yawnAt, timing.sleep].find(t => t > elapsed);
       return Math.min(blinkAt, mood === 'drowsy' ? Infinity : idleAt,
         trackUntil > time ? trackUntil : Infinity, reaction?.until ?? Infinity,
+        mouthReleaseUntil > time ? mouthReleaseUntil : Infinity,
         wakeUntil > time ? wakeUntil : Infinity, boundary === undefined ? Infinity : lastActive + boundary);
     },
   };

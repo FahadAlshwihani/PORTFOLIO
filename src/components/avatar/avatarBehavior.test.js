@@ -1,11 +1,41 @@
-import { clampParameter, headShift } from './faceRig';
+import { clampParameter, headShift, restPose } from './faceRig';
 import { createAvatarBehavior, getPointerGaze, timing } from './avatarBehavior';
+import { expressions } from './expressions';
 
 test('gaze coordinates and all pose limits are bounded', () => {
   expect(getPointerGaze(10000, -900, { left: 340, top: 12, width: 44, height: 44 }, 700, 800)).toEqual([1, -1]);
   expect(clampParameter('yaw', -23)).toBe(-1);
   expect(clampParameter('leftEye', -1)).toBe(0);
   expect(clampParameter('rightEye', 9)).toBe(1.1);
+});
+
+test('neutral, laughing, angry, surprise, yawn and sleeping use distinct facial channels', () => {
+  expect(restPose).toMatchObject({ smile: 0, round: 0, cheek: 0 });
+  expect(restPose.mouth).toBeLessThan(.04);
+  expect(expressions.happy.mouth).toBeLessThan(expressions.laughing.mouth);
+  expect(expressions.laughing.cheek).toBeGreaterThan(.7);
+  expect(expressions.angry.smile).toBeLessThan(-.8);
+  expect(expressions.angry.browAngle).toBeGreaterThan(.8);
+  expect(expressions.yawning.round).toBeGreaterThan(.9);
+  expect(expressions.yawning.smile).toBeUndefined();
+  expect(expressions.surprised.leftEye).toBeGreaterThan(1);
+  expect({ ...restPose, ...expressions.sleeping }).toMatchObject({ leftEye: 0, rightEye: 0, smile: 0, cheek: 0, mouth: .006 });
+});
+
+test('a sleeping activation first wakes with a closed mouth before greeting and returning to rest', () => {
+  const model = createAvatarBehavior(0, false, () => .5);
+  const advance = (from, through) => { for (let t = from; t <= through; t += 20) model.step(t, .02); };
+  advance(timing.sleep, timing.sleep + 2000);
+  const start = timing.sleep + 2100;
+  model.activate(start);
+  advance(start, start + 500);
+  expect(model.mood).toBe('waking');
+  expect(model.current.mouth).toBeLessThan(.04);
+  expect(model.current.leftEye).toBeGreaterThan(.25);
+  advance(start + 520, start + 1200);
+  expect(model.current.smile).toBeGreaterThan(.5);
+  advance(start + 1220, start + 2850);
+  expect(model.current.smile).toBe(0);
 });
 
 test('mouse gaze leads head, returns at timeout, and settles without continuous work', () => {
@@ -37,7 +67,8 @@ test('touch reacts to scroll direction, fast scroll, then later switches to mous
   model.scroll(-160, 20, 140);
   model.step(160, .05);
   expect(model.current.gazeY).toBeLessThan(0);
-  expect(model.current.mouth).toBeGreaterThan(.4);
+  expect(model.expression).toBe('surprise');
+  expect(model.current.round).toBeGreaterThan(.2);
   model.setInput('mouse');
   expect(model.scroll(100, 15, 170)).toBe(false);
   model.pointer(-1, 0, 190);
@@ -51,10 +82,10 @@ test('activation overrides hover, hover is cooled down, and idle can smile auton
   expect(model.activate(30)).toBe(true);
   expect(model.hover(1900)).toBe(false);
   model.step(80, .05);
-  expect(model.current.smile).toBeGreaterThan(.45);
+  expect(model.current.smile).toBeGreaterThan(.2);
   const idle = createAvatarBehavior(0, true, () => 0);
   idle.step(timing.idleMin + 5, .05);
-  expect(idle.current.smile).toBeGreaterThan(.28);
+  expect(idle.current.smile).toBeGreaterThan(.2);
 });
 
 test('viewport top, bottom and diagonal movement produce bounded visible pitch and yaw', () => {

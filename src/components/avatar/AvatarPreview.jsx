@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { clampParameter, paintFace, restPose } from './faceRig';
 import { loadAvatar } from './loadAvatar';
-import { createAvatarBehavior, drowsyPose, sleepingPose, timing } from './avatarBehavior';
+import { createAvatarBehavior, timing } from './avatarBehavior';
+import { expressions } from './expressions';
 
 const presets = {
   Neutral: {},
   'Left gaze': { gazeX: -.9 }, 'Right gaze': { gazeX: .9 },
   'Upward gaze': { gazeY: -.9 }, 'Downward gaze': { gazeY: .9 },
-  Blink: { leftEye: 0, rightEye: 0 }, Wink: { rightEye: 0, leftBrow: .5 },
-  Smile: { smile: .8, mouth: .42 }, Laugh: { smile: 1, mouth: .96, leftEye: .5, rightEye: .48 },
-  Surprise: { leftBrow: 1, rightBrow: 1, leftEye: 1.1, rightEye: 1.1, mouth: .68, round: .9 },
-  Relaxed: { mouth: .06, leftEye: .88, rightEye: .9 },
-  Drowsy: drowsyPose, Sleeping: sleepingPose,
+  Blink: { leftEye: 0, rightEye: 0 },
+  Happy: expressions.happy, Laughing: expressions.laughing, Angry: expressions.angry,
+  Thinking: expressions.thinking, Focused: expressions.focused, Surprised: expressions.surprised,
+  Bored: expressions.bored, Drowsy: expressions.drowsy, Yawning: expressions.yawning,
+  Sleeping: expressions.sleeping, Waking: expressions.waking, Wink: expressions.wink,
   'Head turn': { yaw: .85, pitch: -.55, roll: .55, gazeX: .65 },
 };
 
