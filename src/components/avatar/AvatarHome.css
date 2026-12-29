@@ -1,0 +1,32 @@
+.avatar-home {
+  position: absolute;
+  inset-block-start: max(.75rem, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  inline-size: 56px;
+  block-size: 56px;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  border-radius: .25rem;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.avatar-home :is(img, canvas) {
+  grid-area: 1 / 1;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+.avatar-home canvas { visibility: hidden; }
+.avatar-home[data-avatar-live] canvas { visibility: visible; }
+.avatar-home[data-avatar-live] img { visibility: hidden; }
+.avatar-home:focus-visible { outline: 2px solid #ecd8ff; outline-offset: 2px; }
+@media (max-width: 600px), (max-height: 460px) {
+  .avatar-home { inline-size: 44px; block-size: 44px; inset-block-start: max(1rem, env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-home[data-avatar-live] canvas { visibility: hidden; }
+  .avatar-home[data-avatar-live] img { visibility: visible; }
+}
