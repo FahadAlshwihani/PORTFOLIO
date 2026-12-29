@@ -171,3 +171,31 @@ Role and primary technologies are available on the detail route rather than at t
 Chromium checks covered English desktop and Arabic phone-width layouts, résumé download via Enter, four identical resting Contact shadows, AARC direct loading/reload/Back/Forward and two settled Expertise entry/exit cycles (approximately 1 and below .02 opacity). Existing Reveal and reduced-motion tests passed. Phone-width viewport resizing is not physical-device or mobile-input emulation. Representative section screenshots were captured; complete reveal-aware full-page exports, a physical drag/gesture retest, and fresh Lighthouse/GPU profiling were not completed.
 
 Production remains **NO-GO** pending the previous dependency security review, staging route/HTTP 404 and source-map policy, performance profiling and physical-device acceptance. No advisories were remediated and no infrastructure was changed. For local review, use the existing server at `http://localhost:3000`; if it is stopped, start a single server with `npm start`.
+
+## Phase Eleven — engineering miniatures and Arabic display typography
+
+### Renderer audit and implementation
+
+The project uses Three.js 0.184.0, React Three Fiber 9.6.1 and OGL 1.0.11; Drei is not installed. The approved lanyard manages its own Three.js renderer, generated/loaded textures, responsive DPR and physics. Silk uses R3F with visibility-driven frame scheduling; Contact's FaultyTerminal uses OGL; LiquidDrag manages a separate WebGL2 shader and fallback. Reveal remains the CSS/observer system and applies only at its existing level. None of those renderers was changed.
+
+`ExpertiseSurface` waits until the grid is within 160px of the viewport before importing `expertiseRenderer`. It adds one context, not four. One transparent grid-local canvas uses scissor regions derived from each reserved card slot. Because the cards and canvas share the Reveal transform, they move together. Slot intersection gates draw work; tab visibility suspends scheduling; resize refreshes measurements and DPR (1.45 desktop, 1.15 coarse, 800,000 framebuffer pixel ceiling). No resize/layout reads run in steady-state frames. Mesh batches reuse two geometries and five materials. No textures, real-time shadows, bloom, or additional libraries. The original SVGs cover loading and unavailability, including context loss. Cleanup cancels RAF, detaches observers/listeners, disposes resources and releases the context.
+
+| Miniature | Resting structure | Animated behavior |
+| --- | --- | --- |
+| Web application | Browser chrome, overlay interface, secondary panel | Layer separation, packet movement and pointer tilt |
+| Backend | Clients, API gateway, layered database | Request/response packets and gateway activity |
+| Infrastructure | Four rack units, vents, status indicators, lateral nodes | Chased status lights and packet transmission |
+| Automation | Input, branching decision, two checked output nodes | Progress packets and sequential completion indicators |
+
+Desktop movement interpolates toward the pointer and back to rest. Coarse input automatically animates only visible slots; a mouse can take over on a hybrid device. No pointer capture or scroll overrides. Reduced motion renders static compositions on demand. The Bento layout, card content, and evidence links remain.
+
+### Arabic presentation
+
+`ArabicDisplay` contains explicit U+0640 display variants (e.g. مجالات خبرتي → مجـالات خبـرتي; وصول سريع → وصـول سريـع; خلّنا نتواصل → خلّنــا نتواصـل). Selected body components opt into exact-word variants rather than text-wide justification. Names, technologies, dates, project titles and identifiers remain canonical. The visible text is selectable and carries the display elongation when copied; the offscreen canonical copy is excluded from selection and is the only variant read by assistive technology. Command search already removes Tatweel in normalization. Locale files, SEO and route strings are unchanged.
+
+### Verification
+
+- 50 tests passed in 17 suites, including lazy mount and disposal, motion/visibility gates, static fallback markup, canonical Arabic labels and matching, and existing project evidence links.
+- Production build succeeded. Main JS is **403.95 kB gzip** (+5.11 kB versus Phase Ten), CSS **12.31 kB gzip** (+103 B), and the new lazy scene chunk is **4.10 kB gzip**. Scene creation and renderer setup remain deferred; initial JS did increase, so this is not a zero-cost bundle change. The existing outdated browser-data notices remain.
+- The local Chromium desktop drew four scenes on one canvas, at 63 draw calls for the sampled settled four-slot frame. Per-hover counters grew for all four miniatures (web 2→8, backend 12→18, deployment 22→28, workflow 31→35). After navigating offscreen no slots remained active; returning drew all four again. Before approaching Expertise, the canvas had not drawn. Phone-width Arabic layout showed only the two visible slots active with no horizontal overflow. Inspected Arabic Contact and Expertise and corrected a Hero selector that initially conflicted with the display spans.
+- Browser artifacts include desktop resting and individual hover frames, Arabic mobile Hero/Expertise and representative Arabic section captures. These are screenshots and counter samples, not a frame-time trace. No physical touch or Safari test, hidden-tab browser trace, forced real context loss, browser reduced-motion emulation, coarse-input browser cycle recording, Lighthouse run, or fresh GPU/main-thread profile was completed. Production acceptance remains open on those items and the Phase Ten blockers.
