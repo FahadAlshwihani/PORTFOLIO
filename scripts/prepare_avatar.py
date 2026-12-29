@@ -98,14 +98,28 @@ def prepare(source, target, review):
     cavity.putalpha(rim_mask.crop(cavity_box).filter(ImageFilter.GaussianBlur(2.2)))
     atlas.paste(cavity.resize((64, 56), Image.Resampling.LANCZOS), (310, 128))
     closed = next(image for info, image in sources if info["pixelSha"].startswith("f75ae02db90b9d5b"))
-    # Straighten the inner lip band using the fitted contour of #03. This
-    # discards its sad corners, eyebrows, beard, and jaw geometry.
-    lip = Image.new("RGBA", (74, 12))
+    # Register the soft tissue around the closed seam, not just the dark
+    # contact edge. Straighten #03's downturned corners before sampling;
+    # exclude the moustache above and the start of the beard below.
+    lip = Image.new("RGBA", (68, 24))
     for i in range(lip.width):
-        u = (i / (lip.width - 1) - .5) * 2
+        u = 2 * (i + .5) / lip.width - 1
+        taper = (1 - u*u)**.62
         for j in range(lip.height):
-            lip.putpixel((i, j), closed.getpixel((round(256 + u*36), round(318 + u*u*8 + j*.7))))
-    atlas.paste(lip, (240, 194))
+            v = (j + .5 - 7) / 17
+            edge = min(1, (1 - abs(u)) * 5, (v + .4*taper) * 11, (taper - v) * 3.7)
+            if edge <= 0:
+                continue
+            sx = round(256 + u * 37)
+            sy = round(319 + u*u*10 + v * 14)
+            pixel = closed.getpixel((sx, sy))
+            # The very top of #03 can overlap the moustache. Use only skin
+            # and lip pixels, with a feathered mask at that attachment.
+            matte = min(1, max(0, (pixel[0] - 90) / 35))
+            lip.putpixel((i, j), (*pixel[:3], round(238 * edge * matte)))
+    # Transparent gutter above the adjacent smile swatch prevents bilinear
+    # sampling of its dark first row on the bottom of the closed lip.
+    atlas.paste(lip, (240, 192))
     # Remove the smile below the moustache before drawing any new expression.
     # This holds the chin, sideburns, and outer cheeks in the original position.
     region = (189, 288, 325, 348)

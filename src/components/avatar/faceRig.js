@@ -80,6 +80,21 @@ function paintMouth(ctx, image, { smile, mouth, round, yaw, lowerJaw = 0 }) {
   const corner = cy - d(smile * 9);
   const top = cy - d(1 + 14 * mouth * round);
   const bottom = cy + d(2 + mouth * (21 + 6 * round));
+  // Lip tissue has a minimum height even when there is no visible gap.
+  // Register its upper and lower halves against the moving mouth edges;
+  // only the interior is clipped to the aperture.
+  const lipOpacity = (1 - openedRound) * limit((.66 - mouth) / .41, 0, 1);
+  if (lipOpacity > .004) {
+    ctx.save();
+    ctx.globalAlpha = lipOpacity;
+    const upperEdge = corner + (top - corner) * .75;
+    const lowerEdge = corner + (bottom - corner) * .75;
+    // A continuous sprite span avoids vertical seams in intermediate smiles.
+    const span = w * (1 - mouth * .31);
+    ctx.drawImage(image, 240, 192, 68, 7, cx-span, upperEdge - d(5.8), span*2, d(7));
+    ctx.drawImage(image, 240, 198, 68, 18, cx-span, lowerEdge - d(3), span*2, d(15));
+    ctx.restore();
+  }
   ctx.save();
   ctx.globalAlpha = 1 - openedRound;
   ctx.beginPath();
@@ -90,7 +105,6 @@ function paintMouth(ctx, image, { smile, mouth, round, yaw, lowerJaw = 0 }) {
   ctx.clip();
   const py = Math.min(top, corner);
   const h = Math.max(bottom, corner) - py;
-  ctx.drawImage(image, 240, 194, 74, 12, cx-w, py, w*2, h);
   // One silhouette for all channels. Fade only the registered pixels inside
   // it, never two independent lips, cheek patches or beard outlines.
   const opening = limit(mouth * 2.8, 0, 1);
