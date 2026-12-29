@@ -149,3 +149,25 @@ Motion remains on Reveal's shared IntersectionObserver pool and CSS presets. Con
 Muse closure: career availability still carries no response-time promise (1 Partial); Hero positioning, navigation and Whoami remain Completed (2, 3, 6); Arabic/RTL remains Completed in implementation, with device acceptance pending (8). Other Phase Eight entries and the production NO-GO carry forward. No dependency, hosting, source-map, or 404 policy changes.
 
 Validation: 44 tests passed; production build 398.50 kB JS and 12.07 kB CSS gzip (−201 B / −36 B versus Phase Eight). Chromium desktop English and phone Arabic were inspected. Native keyboard scrolling reached Contact and toggled both section observers off on exit; a complete repeat-cycle timing and reduced-motion matrix was not verified. Full-page captures are not signed off. Lighthouse, profiling, staging, outstanding dependency advisories and physical-device regression acceptance remain open.
+
+## Phase Ten — design system and recruiter quick access
+
+The Hero previously owned the raised offset shadow and pixel arrow, while Contact used a flatter hover style and Expertise used conventional evidence links. `src/components/ui/PixelAction` now shares the Hero-style surface, offset shadow, press motion, focus outline and directional pixel arrow. Native links retain their semantics. Section styles still own layout and padding. Dark Glass is a separate translucent informational surface for the Expertise cards, without backdrop blur; Terminal remains the enclosing solid Contact surface. The Command Palette, Experience and project showcase retain their own approved compositions.
+
+- **Hero:** Quick Access now lists Experience, Projects and Résumé in that order. The first two use the current section navigation, and the third downloads the same PDF as Contact and the Command Palette. About remains in the palette. The career availability copy, Silk, lanyard and card implementation are unchanged.
+- **About:** The four Phase Nine paragraphs and AWS verification remain unchanged. The sidebar adds readable static tags grouped by backend (Python, Django, Django REST Framework), frontend (React, JavaScript), databases (PostgreSQL, MySQL), and infrastructure and tools (Linux, Nginx, Gunicorn, Docker, Git). Commit `267e194` records the prior portfolio stack; the existing skills inventory documents Git, and the biography, Flint role and AARC study substantiate the other choices. AWS remains under certification; Redis was not restored without evidence.
+- **Expertise and Contact:** The asymmetric grid, SVGs and evidence destinations remain. Only the related project links use Pixel 3D. Contact uses the same interaction on all four actions. WhatsApp still opens the existing canonical conversation URL with no prefill; no message was sent.
+
+### Projects UX review
+
+The showcase already gives visitors an identifiable overview through a project name, image, summary, slide position, and Explore link. On desktop and the Arabic phone-width view, AARC media and title remained readable. AARC loaded on its dedicated route, survived reload, and Browser Back and Forward returned to the showcase and study respectively. This is routed navigation, not a modal. Route code sets focus on the project heading; the browser history check did not independently audit all focus transitions or every project.
+
+Role and primary technologies are available on the detail route rather than at the overview level. There, metadata, real walkthroughs and links provide evidence, and AARC and Dorina Pro provide additional structured engineering studies. A short role/stack line in the showcase is a possible follow-up only if recruiter review confirms the extra density is worthwhile. No changes were made to Projects, Experience, routes, media or confidential link handling.
+
+### Validation and release status
+
+44 tests passed in 14 suites. The production build succeeded with the existing browser-data warnings: main JavaScript **398.85 kB gzip (+352 B)**, main CSS **12.21 kB gzip (+136 B)** versus Phase Nine. No dependency, asset, WebGL context or render loop was added. Bundle deltas are not runtime measurements.
+
+Chromium checks covered English desktop and Arabic phone-width layouts, résumé download via Enter, four identical resting Contact shadows, AARC direct loading/reload/Back/Forward and two settled Expertise entry/exit cycles (approximately 1 and below .02 opacity). Existing Reveal and reduced-motion tests passed. Phone-width viewport resizing is not physical-device or mobile-input emulation. Representative section screenshots were captured; complete reveal-aware full-page exports, a physical drag/gesture retest, and fresh Lighthouse/GPU profiling were not completed.
+
+Production remains **NO-GO** pending the previous dependency security review, staging route/HTTP 404 and source-map policy, performance profiling and physical-device acceptance. No advisories were remediated and no infrastructure was changed. For local review, use the existing server at `http://localhost:3000`; if it is stopped, start a single server with `npm start`.
