@@ -1,13 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import fallback from '../../assets/avatar/avatar-home.webp';
 import { sectionDestination, sectionFocus } from '../commands/commandRegistry';
+import { CommandOpenContext } from '../commands/CommandContext';
 import './AvatarHome.css';
 
 export default function AvatarHome() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
+  const opened = useContext(CommandOpenContext);
+  const language = i18n?.resolvedLanguage || i18n?.language;
+  const previous = useRef({ pathname: location.pathname, hash: location.hash, language, opened });
   const link = useRef(null);
   const canvas = useRef(null);
   useEffect(() => {
@@ -40,6 +44,16 @@ export default function AvatarHome() {
       document.removeEventListener('visibilitychange', schedule);
     };
   }, []);
+  useEffect(() => {
+    const old = previous.current;
+    const changedRoute = old.pathname !== location.pathname || old.hash !== location.hash;
+    const onHome = location.pathname === '/' && (!location.hash || location.hash === '#home');
+    const event = old.opened !== opened ? (opened ? 'palette' : 'close')
+      : changedRoute && onHome ? 'home'
+      : changedRoute || old.language !== language ? 'acknowledgment' : null;
+    if (event) link.current?.dispatchEvent(new CustomEvent('avatar-context', { detail: event }));
+    previous.current = { pathname: location.pathname, hash: location.hash, language, opened };
+  }, [language, location.pathname, location.hash, opened]);
   return <Link ref={link} to={sectionDestination('home')} state={sectionFocus}
     replace={location.pathname === '/' && location.hash === '#home'}
     className="avatar-home" aria-label={t('navigation.avatarHome')}>

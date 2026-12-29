@@ -3,8 +3,8 @@
   inset-block-start: max(.75rem, env(safe-area-inset-top));
   left: 50%;
   translate: -50% 0;
-  inline-size: 56px;
-  block-size: 56px;
+  inline-size: 60px;
+  block-size: 60px;
   display: grid;
   place-items: center;
   isolation: isolate;
@@ -24,7 +24,7 @@
 .avatar-home[data-avatar-live] img { visibility: hidden; }
 .avatar-home:focus-visible { outline: 2px solid #ecd8ff; outline-offset: 2px; }
 @media (max-width: 600px), (max-height: 460px) {
-  .avatar-home { inline-size: 44px; block-size: 44px; inset-block-start: max(1rem, env(safe-area-inset-top)); }
+  .avatar-home { inline-size: 48px; block-size: 48px; inset-block-start: max(.875rem, env(safe-area-inset-top)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .avatar-home[data-avatar-live] canvas { visibility: hidden; }

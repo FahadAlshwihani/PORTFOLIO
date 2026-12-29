@@ -1,7 +1,7 @@
 import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CommandContext } from './CommandContext';
+import { CommandContext, CommandOpenContext } from './CommandContext';
 import { isPaletteShortcut } from './commandRegistry';
 import './commands.css';
 
@@ -41,7 +41,7 @@ export default function CommandShell({ children }) {
   }, [opened, open, close]);
 
   return <CommandContext.Provider value={open}>
-    {children}
+    <CommandOpenContext.Provider value={opened}>{children}</CommandOpenContext.Provider>
     {opened && <Suspense fallback={null}><Palette onDismiss={close} /></Suspense>}
   </CommandContext.Provider>;
 }
