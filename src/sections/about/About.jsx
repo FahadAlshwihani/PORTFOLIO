@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { sectionDestination, sectionFocus } from '../../components/commands/commandRegistry';
@@ -44,13 +45,13 @@ const Profile = () => {
               identical CSS applies either way. Was the only main section
               with no heading at all; this is what gives the page a proper
               H1 > H2 structure instead of jumping straight to paragraphs. */}
-          <h2 className="profile-eyebrow">{t('profile.eyebrow')}</h2>
-          <h3 className="profile-lede">{t('profile.lede')}</h3>
+          <h2 className="profile-eyebrow"><ArabicDisplay>{t('profile.eyebrow')}</ArabicDisplay></h2>
+          <h3 className="profile-lede"><ArabicDisplay>{t('profile.lede')}</ArabicDisplay></h3>
           {paragraphs.map((segments, i) => (
             <p className="profile-paragraph" key={i}>
               {segments.map((seg, j) => (
                 <span key={j} className={seg.h ? 'profile-highlight' : undefined}>
-                  {seg.lang ? <bdi lang={seg.lang} dir="ltr">{seg.t}</bdi> : seg.t}
+                  {seg.lang ? <bdi lang={seg.lang} dir="ltr">{seg.t}</bdi> : <ArabicDisplay tokens>{seg.t}</ArabicDisplay>}
                 </span>
               ))}
             </p>
@@ -63,7 +64,7 @@ const Profile = () => {
           </div>
           <section id="certifications" className="profile-certifications" aria-labelledby="profile-certifications-title">
             <h3 id="profile-certifications-title" className="profile-meta-label">
-              {t('profile.certifications.title')}
+              <ArabicDisplay>{t('profile.certifications.title')}</ArabicDisplay>
             </h3>
             <ul>
               {certifications.map(({ name, issuer, exam, badge, issued, expires, credentialUrl, profileUrl }) => (
@@ -88,7 +89,7 @@ const Profile = () => {
 
         <div className="profile-meta">
           <section className="profile-meta-row" aria-labelledby="core-technologies-title">
-            <h3 id="core-technologies-title" className="profile-meta-label">{t('profile.coreTechnologies.title')}</h3>
+            <h3 id="core-technologies-title" className="profile-meta-label"><ArabicDisplay>{t('profile.coreTechnologies.title')}</ArabicDisplay></h3>
             <dl className="profile-core-tools">
               {Object.entries(coreTechnologies).map(([group, tools]) => <div key={group}>
                 <dt>{t(`profile.coreTechnologies.${group}`)}</dt>

@@ -455,7 +455,7 @@ a.project-case-link:focus-visible {
 .liquid-showcase:focus-visible { outline: 2px solid #d6c9ff; outline-offset: -4px; }
 .showcase-heading { text-align: center; }
 .showcase-heading h2 { margin: 0; color: #ece7f4; font: 600 .8rem/1.4 var(--font-heading); }
-.showcase-heading h2 span { color: var(--slide-ink); padding-inline: .3rem; }
+.showcase-heading-divider { color: var(--slide-ink); padding-inline: .3rem; }
 .liquid-project-title {
   display: grid;
   place-items: center;

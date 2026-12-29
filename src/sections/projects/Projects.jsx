@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -35,7 +36,7 @@ export default function Projects({ initialSlug }) {
         onChange={(next) => { setIndex(next); rememberProject(projects[next].slug); }}>
         {(go, title, artwork) => <>
           <header className="showcase-heading">
-            <h2 id="projects-showcase-title">{t('projects.eyebrow')} <span aria-hidden="true">/</span> {t('projects.title')}</h2>
+            <h2 id="projects-showcase-title"><ArabicDisplay>{t('projects.eyebrow')}</ArabicDisplay> <span className="showcase-heading-divider" aria-hidden="true">/</span> <ArabicDisplay>{t('projects.title')}</ArabicDisplay></h2>
             <p className="visually-hidden">{t('projects.subtitle')}</p>
           </header>
           {title}
@@ -51,7 +52,7 @@ export default function Projects({ initialSlug }) {
             <div className="showcase-summary-stack">
               {projects.map(({ slug, subtitle }, position) => (
                 <p className="showcase-summary" key={slug} aria-hidden={position !== index ? true : undefined}>
-                  {subtitle}
+                  <ArabicDisplay tokens>{subtitle}</ArabicDisplay>
                 </p>
               ))}
             </div>
@@ -62,7 +63,7 @@ export default function Projects({ initialSlug }) {
                 rememberProject(project.slug);
                 rememberShowcaseScroll(location.key, window.scrollY, project.slug);
               }}>
-              {t('projects.exploreProject')} <PixelArrow diagonal />
+              <ArabicDisplay>{t('projects.exploreProject')}</ArabicDisplay> <PixelArrow diagonal />
             </Link>
           </div>
           <div className="showcase-footer">

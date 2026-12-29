@@ -18,6 +18,9 @@ test.each([['en', en], ['ar', ar]])('%s professional references use existing des
   expect(within(core).getByText('Docker')).toHaveAttribute('dir', 'ltr');
   const capabilities = screen.getByText(translation.capabilities.title).closest('section');
   const links = within(capabilities).getAllByRole('link');
+  expect(capabilities.querySelectorAll('.expertise-surface')).toHaveLength(1);
+  expect(capabilities.querySelectorAll('[data-miniature] svg')).toHaveLength(4);
+  expect(capabilities.querySelectorAll('[data-miniature-ready]')).toHaveLength(0);
   links.forEach(link => expect(link).toHaveClass('pixel-action'));
   expect(links.map(link => link.getAttribute('href'))).toEqual([
     '/projects/aarc', '/projects/aarc', '/projects/aarc', '/projects/shahm-law',

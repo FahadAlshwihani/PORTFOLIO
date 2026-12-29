@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -128,7 +129,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
         {back}
             <Reveal as="header" preset="title" className="project-case-header projects-reveal">
               <h1 id="project-case-title" className="project-case-title" tabIndex={-1}>{project.title}</h1>
-              {project.subtitle && <p className="project-case-subtitle">{project.subtitle}</p>}
+              {project.subtitle && <p className="project-case-subtitle"><ArabicDisplay tokens>{project.subtitle}</ArabicDisplay></p>}
               {project.badge && <span className="project-case-badge">{project.badge}</span>}
             </Reveal>
 
@@ -193,7 +194,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
               <div className="project-case-narrative">
             {overviewSegments.length > 0 && (
               <Reveal as="section" preset="paragraph" className="project-case-section projects-reveal">
-                <h2 className="project-case-heading">{t('projects.overviewLabel')}</h2>
+                <h2 className="project-case-heading"><ArabicDisplay>{t('projects.overviewLabel')}</ArabicDisplay></h2>
                 <p className="project-case-overview">
                   {overviewSegments.map((seg, i) => (
                     <span key={i} className={seg.h ? 'project-case-highlight' : undefined}>{seg.t}</span>
@@ -204,7 +205,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
 
             {architectureRows.length > 0 && (
               <Reveal as="section" preset="card" className="project-case-section projects-reveal">
-                <h2 className="project-case-heading">{t('projects.architectureLabel')}</h2>
+                <h2 className="project-case-heading"><ArabicDisplay>{t('projects.architectureLabel')}</ArabicDisplay></h2>
                 <div className="project-case-architecture">
                   {architectureRows.map((row) => (
                     <div className="project-case-architecture-item" key={row.key}>

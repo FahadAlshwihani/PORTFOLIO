@@ -5,6 +5,7 @@
    reorg: only truly global CSS belongs in src/styles. */
 
 *{box-sizing:border-box}
+.arabic-canonical{user-select:none}
 html{scroll-behavior:smooth}
 
 /* Standard accessible-hiding pattern (WebAIM/Bootstrap/Tailwind "sr-only"):

@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { useTranslation } from 'react-i18next';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
@@ -46,11 +47,11 @@ export default function HeroSection() {
       <h1 id="hero-name" className="visually-hidden">{t('hero.name')}</h1>
       <p id="hero-card-identity" className="visually-hidden">{t('hero.name')} — {t('hero.positioning')}. {t('hero.statement')}</p>
       <nav className="hero-paths" aria-labelledby="hero-path-label">
-        <h2 id="hero-path-label">{t('hero.paths.label')}</h2>
+        <h2 id="hero-path-label"><ArabicDisplay>{t('hero.paths.label')}</ArabicDisplay></h2>
         <ul>{heroPaths.map(({ id, section, download }) => {
           const content = <>
             <code dir="ltr">./{download ? 'resume' : section}</code>
-            <span className="hero-path-title">{t(`hero.paths.${id}.title`)}</span>
+            <span className="hero-path-title"><ArabicDisplay>{t(`hero.paths.${id}.title`)}</ArabicDisplay></span>
             <span className="hero-path-summary">{t(`hero.paths.${id}.description`)}</span>
             <PixelArrow className="hero-path-arrow" />
           </>;
@@ -60,7 +61,7 @@ export default function HeroSection() {
           </li>;
         })}</ul>
       </nav>
-      {openToOpportunities && <p className="identity-hero-availability"><span aria-hidden="true" />{t('hero.availability')}</p>}
+      {openToOpportunities && <p className="identity-hero-availability"><span className="identity-availability-dot" aria-hidden="true" /><ArabicDisplay>{t('hero.availability')}</ArabicDisplay></p>}
     </div>
   </section>;
 }

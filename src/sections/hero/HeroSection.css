@@ -46,7 +46,7 @@
   @keyframes hero-path-in { from { opacity: .5; transform: translateY(5px); } }
 }
 .identity-hero-copy .identity-hero-availability { margin-block-start: .65rem; color: #dbc5ff; font: 500 .82rem/1.5 var(--font-heading); }
-.identity-hero-availability span {
+.identity-availability-dot {
   display: inline-block;
   inline-size: .45rem;
   block-size: .45rem;

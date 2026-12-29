@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
 import PixelArrow from '../../components/ui/PixelAction/PixelArrow';
@@ -28,8 +29,8 @@ export default function Contact() {
         </div>
         <div className="contact-terminal-body">
           <bdi className="contact-command" dir="ltr" aria-hidden="true"><span>$</span> ./contact</bdi>
-          <h2 id="contact-title">{t('navigation.contact')}</h2>
-          <p className="contact-inquiry-intro">{t('contact.unified.intro')}</p>
+          <h2 id="contact-title"><ArabicDisplay>{t('navigation.contact')}</ArabicDisplay></h2>
+          <p className="contact-inquiry-intro"><ArabicDisplay>{t('contact.unified.intro')}</ArabicDisplay></p>
           <div className="contact-actions">
             <a id="contact-whatsapp" className="contact-action pixel-action"
               href={professionalLinks.whatsapp} target="_blank" rel="noopener noreferrer">

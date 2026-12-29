@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CommandContext } from './CommandContext';
@@ -13,7 +14,7 @@ export function CommandTrigger({ labelled = false, menu = false }) {
     <button type="button" className="command-trigger" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
       aria-label={menu ? `${t('navigation.menu')} — ${t('commands.title')}` : t('commands.title')} title={t('commands.title')} onClick={open}>
       <code dir="ltr" aria-hidden="true">&gt;_</code>
-      {(menu || labelled) && <span>{t(menu ? 'navigation.menu' : 'commands.title')}</span>}
+      {(menu || labelled) && <span><ArabicDisplay>{t(menu ? 'navigation.menu' : 'commands.title')}</ArabicDisplay></span>}
       {!labelled && <kbd className="command-shortcut" dir="ltr" aria-hidden="true">{shortcut}</kbd>}
     </button>
   )}</CommandContext.Consumer>;

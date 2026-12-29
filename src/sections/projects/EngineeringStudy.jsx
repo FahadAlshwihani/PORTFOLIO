@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { engineeringStudies } from './engineeringStudies';
 import './engineeringStudy.css';
 
@@ -6,11 +7,11 @@ export default function EngineeringStudy({ project, t }) {
   if (!study) return null;
   const copy = (key) => t(`engineering.${project.slug}.${key}`);
   return <details id="engineering" className="engineering-study">
-    <summary>{t('engineering.title')}</summary>
+    <summary><ArabicDisplay>{t('engineering.title')}</ArabicDisplay></summary>
     <div className="engineering-content">
       <div className="engineering-notes engineering-lead">
         {['problem', 'solution'].map(key => <section key={key}>
-          <h2>{t(`engineering.sections.${key}`)}</h2><p>{copy(key)}</p>
+          <h2><ArabicDisplay>{t(`engineering.sections.${key}`)}</ArabicDisplay></h2><p>{copy(key)}</p>
         </section>)}
       </div>
       <figure>
@@ -26,7 +27,7 @@ export default function EngineeringStudy({ project, t }) {
       </figure>
       <div className="engineering-notes">
         {study.sections.filter(key => key !== 'problem' && key !== 'solution').map(key => <section key={key}>
-          <h2>{t(`engineering.sections.${key}`)}</h2><p>{copy(key)}</p>
+          <h2><ArabicDisplay>{t(`engineering.sections.${key}`)}</ArabicDisplay></h2><p>{copy(key)}</p>
         </section>)}
         {project.status && <section><h2>{t('projects.statusLabel')}</h2><p>{project.status}</p></section>}
       </div>

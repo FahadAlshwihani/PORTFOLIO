@@ -1,3 +1,4 @@
+import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
 import FlintLogo from '../../assets/images/experience/Flint.png';
@@ -28,7 +29,7 @@ const Experience = () => {
             <p> -> <h2> is semantic-only, and it's what makes the existing
             .experience-company <h3> elements below correctly nested
             instead of skipping straight from H1 to H3. */}
-        <h2 className="experience-eyebrow">{t('experience.eyebrow')}</h2>
+        <h2 className="experience-eyebrow"><ArabicDisplay>{t('experience.eyebrow')}</ArabicDisplay></h2>
 
         <div className="experience-timeline">
           {items.map((item, i) => {
