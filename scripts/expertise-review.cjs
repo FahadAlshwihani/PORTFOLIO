@@ -1,0 +1,284 @@
+// Local Chromium review harness. Node 22+, an already-running FYAA dev server,
+// and CHROME_PATH (defaults to the standard Windows Chrome install).
+const { spawn } = require('node:child_process');
+const { mkdtemp, readFile, mkdir, writeFile, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const origin = 'http://localhost:3000';
+
+async function connect(browser, port) {
+  for (let i = 0; i < 100 && browser.exitCode === null; i++) {
+    try {
+      const [target] = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(t => t.type === 'page');
+      const socket = new WebSocket(target.webSocketDebuggerUrl);
+      await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+      const pending = new Map(), events = [];
+      let id = 0;
+      socket.onmessage = ({ data }) => {
+        const message = JSON.parse(data);
+        const op = pending.get(message.id);
+        if (op) { pending.delete(message.id); message.error ? op.reject(message.error) : op.resolve(message.result); }
+        if (message.method === 'Runtime.exceptionThrown') events.push(message.params.exceptionDetails.exception?.description);
+      };
+      return { socket, events, send: (method, params = {}) => new Promise((resolve, reject) => {
+        pending.set(++id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params }));
+      }) };
+    } catch { await delay(100); }
+  }
+  throw Error('Could not connect to Chromium');
+}
+
+async function main() {
+  const out = process.argv[2] || join(tmpdir(), 'fyaa-dioramas');
+  const mode = process.argv[3] || 'after';
+  const profile = await mkdtemp(join(tmpdir(), 'fyaa-chromium-'));
+  await mkdir(out, { recursive: true });
+  const chrome = spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
+    '--headless=new', '--enable-unsafe-swiftshader', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
+  ], { windowsHide: true, stdio: 'ignore' });
+  let client;
+  try {
+    let port;
+    for (let i = 0; i < 100 && !port; i++) {
+      try { port = Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); }
+      catch { await delay(100); }
+    }
+    client = await connect(chrome, port);
+    const { send } = client;
+    const js = async expression => {
+      const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || expression);
+      return response.result.value;
+    };
+    const wait = async expression => {
+      for (let i = 0; i < 90; i++) { if (await js(expression)) return; await delay(150); }
+      throw Error(`Timed out: ${expression}\n${await js('document.body.innerText.slice(0,650)')}\n${client.events.join('\n')}`);
+    };
+    const go = async path => { await send('Page.navigate', { url: origin + path }); await delay(900); };
+    const view = async (width, height, mobile = false) => {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: mobile ? 2 : 1 });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
+    };
+    const shot = async (name, rect) => {
+      const result = await send('Page.captureScreenshot', { format: 'png', ...(rect && { clip: { ...rect, scale: 1 }, captureBeyondViewport: true }) });
+      await writeFile(join(out, `${name}.png`), Buffer.from(result.data, 'base64'));
+    };
+    const rect = selector => js(`(()=>{let r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return {x:Math.floor(r.x),y:Math.floor(r.y+scrollY),width:Math.ceil(r.width),height:Math.ceil(r.height)}})()`);
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await view(1440, 1040);
+    if (mode === 'before') {
+      await go('/');
+      await wait('!!document.querySelector(".skills-section")');
+      await js('document.querySelector(".skills-section").scrollIntoView()');
+      await wait('document.querySelectorAll("[data-miniature-ready]").length === 4');
+      await delay(650);
+      await shot('before-desktop');
+      console.log('Baseline:', await js('({ ...document.querySelector(".expertise-surface").dataset })'));
+      const card = await js('(()=>{const r=document.querySelector(\'[data-miniature="deployment"]\').closest("li").getBoundingClientRect(); return [r.right-3,r.bottom-3]})()');
+      await send('Input.dispatchMouseEvent', { type:'mouseMoved', x:card[0], y:card[1] });
+      await delay(650);
+      await shot('before-rack-corner');
+      return;
+    }
+    await review({ send, js, wait, go, view, shot, rect, out, mode });
+  } finally {
+    try { if (client) await Promise.race([client.send('Browser.close'), delay(1200)]); } catch { /* disconnected */ }
+    client?.socket.close();
+    if (chrome.exitCode === null) await Promise.race([new Promise(resolve => chrome.once('exit', resolve)), delay(1500)]);
+    if (chrome.exitCode === null) chrome.kill();
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
+  const ids = ['web', 'backend', 'deployment', 'business'];
+  const ready = 'document.querySelectorAll("[data-miniature-ready]").length';
+  const stats = '({...document.querySelector(".expertise-surface").dataset})';
+  const controls = (values) => js(`(()=>{for(const [key,value] of Object.entries(${JSON.stringify(values)})){
+    const input=document.querySelector('[name="'+key+'"]');
+    const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+    set.call(input,value); input.dispatchEvent(new Event('input',{bubbles:true}));
+  }})()`);
+  const show = (selector) => js(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center',behavior:'instant'})`);
+  const key = async (name, code, number, modifiers = 0) => {
+    for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: name, code, modifiers, windowsVirtualKeyCode: number });
+  };
+  await go('/__expertise');
+  await wait(`${ready}===4`);
+  await shot('lab-rest');
+  await controls({ x: 1, y: 1, strength: 1, time: 2.7 });
+  await delay(300);
+  await shot('lab-expanded');
+  console.log('Lab:', await js(stats));
+  if (mode === 'proof') return;
+
+  for (const dir of ['record', 'regression'].includes(mode) ? [] : ['en', 'ar']) {
+    await view(1440, 1100);
+    await js(`localStorage.setItem('language', '${dir}')`);
+    await go('/');
+    await wait(`document.documentElement.lang==='${dir}' && !!document.querySelector('.skills-section')`);
+    await js('document.querySelector(".skills-section").scrollIntoView()');
+    await wait(`${ready}===4`);
+    await delay(500);
+    await shot(`desktop-${dir}`);
+    const active = await js(stats);
+    await delay(450);
+    if (active.frames !== (await js(stats)).frames) throw Error('Desktop resting surface did not settle');
+    for (const [width, height] of [[320,568],[375,667],[390,844],[430,932],[768,1024],[1024,768],[1920,1080]]) {
+      const mobile = width < 850;
+      await view(width, height, mobile);
+      await js('document.querySelector(".skills-section").scrollIntoView()');
+      await wait(`${ready}>0`);
+      const layout = await js(`(() => ({width: innerWidth, overflow: document.documentElement.scrollWidth > innerWidth, valid: [...document.querySelectorAll('[data-miniature]')].every(s=>s.getBoundingClientRect().height>0 && s.getBoundingClientRect().bottom < s.nextElementSibling.getBoundingClientRect().top), lang: document.documentElement.lang}))()`);
+      if (layout.overflow || !layout.valid || layout.lang !== dir) throw Error(JSON.stringify(layout));
+      console.log(`${dir} ${width}×${height}`, layout);
+      if (width === 390) {
+        await delay(340);
+        await shot(`mobile-${dir}-top`);
+        const start = await js('scrollY');
+        const touch = (type, y) => send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 170, y }] : [] });
+        await touch('touchStart', 662);
+        for (let y = 630; y >= 180; y -= 30) { await touch('touchMove', y); await delay(17); }
+        await touch('touchEnd');
+        await wait(`scrollY > ${start + 200}`);
+        const first = await js(stats);
+        await delay(350);
+        const second = await js(stats);
+        if (+second.frames <= +first.frames) throw Error('Touch emulation did not activate automatic motion');
+        console.log(`${dir} touch scroll`, await js(`scrollY - ${start}`), first.frames, second.frames);
+        const crops = [];
+        for (const [index, id] of ids.entries()) {
+          const slot = `[data-miniature="${id}"]`;
+          await show(`${slot} ~ h3`);
+          await delay(240);
+          await wait(`document.querySelector('${slot}').hasAttribute('data-miniature-ready') && getComputedStyle(document.querySelector('${slot} svg')).visibility === 'hidden'`);
+          const card = await js(`(()=>{const r=document.querySelector('${slot}').closest('li').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map((v,i)=>i<2?Math.floor(v*devicePixelRatio):Math.ceil(v*devicePixelRatio))})()`);
+          await shot(`mobile-${dir}-card-${index + 1}`);
+          crops.push(card);
+        }
+        await writeFile(join(out, `mobile-${dir}-crops.json`), JSON.stringify(crops));
+      }
+      if (width === 768) { await delay(280); await shot(`tablet-${dir}`); }
+    }
+  }
+
+  await view(1440, 1040);
+  if (mode === 'after' || mode === 'regression') {
+    await go('/');
+    await wait('!!document.querySelector(".command-trigger")');
+    await js('document.querySelector(".command-trigger").focus()');
+    await key('k', 'KeyK', 75, 2);
+    await wait('!!document.querySelector("dialog[open]")');
+    await key('Escape', 'Escape', 27);
+    await wait('!document.querySelector("dialog[open]") && document.activeElement.matches(".command-trigger")');
+    const lanyard = '.lanyard-wrapper[role=button]';
+    await wait(`!!document.querySelector('${lanyard}[data-rendered] canvas')`);
+    await delay(500);
+    const before = await js(`document.querySelector('${lanyard}').getAttribute('aria-pressed')`);
+    const mouse = (type, x, y, button = 'none', buttons = 0) => send('Input.dispatchMouseEvent', { type, x, y, button, buttons });
+    const cardX = Math.floor(await js('innerWidth / 2'));
+    let cardY;
+    for (let y = 160; y < 560; y += 24) {
+      await mouse('mouseMoved', cardX, y);
+      if (await js('!!document.querySelector(\'[data-lanyard-cursor="grab"]\')')) { cardY = y; break; }
+    }
+    if (!cardY) throw Error('Pointer did not pick the lanyard card');
+    await mouse('mousePressed', cardX, cardY, 'left', 1);
+    await wait('!!document.querySelector(\'[data-lanyard-cursor="grabbing"]\')');
+    const [linkX, linkY] = await js('(()=>{const r=document.querySelector(".hero-paths a").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()');
+    await mouse('mouseMoved', Math.round(linkX), Math.round(linkY), 'none', 1);
+    await mouse('mouseReleased', Math.round(linkX), Math.round(linkY), 'left');
+    await wait(`!document.querySelector('[data-lanyard-cursor="grabbing"]') && location.pathname==='/' && !location.hash && document.querySelector('${lanyard}').getAttribute('aria-pressed')===${JSON.stringify(before)}`);
+    await js(`document.querySelector('${lanyard}').focus()`);
+    await key('Enter', 'Enter', 13);
+    await wait(`document.querySelector('${lanyard}').getAttribute('aria-pressed')!==${JSON.stringify(before)}`);
+    await show('.capability-action');
+    await js('document.querySelector(".capability-action").focus()');
+    await key('Enter', 'Enter', 13);
+    await wait('location.pathname==="/projects/aarc"');
+    await js('history.back()');
+    await wait(`location.pathname==='/' && !!document.querySelector('.avatar-home[href="/#home"]')`);
+    await show('.liquid-showcase');
+    await wait('!!document.querySelector(".liquid-showcase canvas")');
+    const title = await js('document.querySelector(".liquid-showcase h3").textContent');
+    await js('document.querySelector(".liquid-showcase").focus()');
+    await key('ArrowRight', 'ArrowRight', 39);
+    await wait(`document.querySelector('.liquid-showcase h3').textContent!==${JSON.stringify(title)}`);
+    await show('.skills-section');
+    await wait(`${ready}>0`);
+    await wait('document.querySelector(".skills-section").classList.contains("is-visible")');
+    const host = await js('(()=>{const r=document.querySelector(".capability-visual").closest("li").getBoundingClientRect();return [r.x+r.width*.9,r.y+r.height*.4]})()');
+    await send('Input.dispatchMouseEvent', { type:'mouseMoved', x:Math.round(host[0]), y:Math.round(host[1]) });
+    const start = await js(stats);
+    const [, performance] = await Promise.all([delay(850), js(`new Promise(resolve=>{let t;const samples=[];let begin=performance.now();function loop(now){if(t)samples.push(now-t);t=now;if(now-begin<750)requestAnimationFrame(loop);else resolve(samples.sort((a,b)=>a-b));}requestAnimationFrame(loop);})`)]);
+    const end = await js(stats);
+    console.log('Hovered portfolio frame sample', start, end, { count:performance.length, median:performance[Math.floor(performance.length / 2)], p95:performance[Math.floor(performance.length * .95)] });
+    if (+end.frames <= +start.frames) throw Error('Mouse hover did not start rendering');
+    await js(`Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));`);
+    const hidden = await js(stats);
+    await delay(280);
+    if (hidden.frames !== (await js(stats)).frames) throw Error('Surface drew with hidden flag set');
+    await js(`delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));`);
+    await wait(`Number(document.querySelector('.expertise-surface').dataset.frames) > ${hidden.frames}`);
+    await js('window.scrollTo({top:0,behavior:"instant"})');
+    await wait(`${ready}===0 && !document.querySelector('.skills-section').classList.contains('is-visible')`);
+    await show('.skills-section');
+    await wait(`${ready}>0 && document.querySelector('.skills-section').classList.contains('is-visible')`);
+    console.log('Keyboard palette + focus, Hero drag-over-link and flip, case-study + Back, avatar Home, LiquidDrag navigation, reversible Reveal and hidden visibility gate passed.');
+  }
+  await go('/__expertise');
+  await wait(`${ready}===4`);
+  for (const [x, y] of [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]) {
+    await controls({ x, y, strength: 1, time: 3.2 });
+    await delay(80);
+    await shot(`extreme-${x}-${y}`);
+  }
+  await controls({ x: 0, y: 0, strength: 1, time: 2.85 });
+  await delay(150);
+  for (const id of ids) await shot(`${id}-detail`, await rect(`[data-miniature="${id}"]`));
+
+  if (mode === 'motion' || mode === 'record') {
+    for (const id of ids) {
+      await js(`(()=>{const s=document.querySelectorAll('.diorama-controls select')[1];s.value='${id}';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await wait(`${ready}===1`);
+      const area = await rect(`[data-miniature="${id}"]`);
+      const times = [];
+      for (let i = 0; i < 52; i++) {
+        const phase = i / 51;
+        const mechanical = Math.min(1, phase * 7, (1 - phase) * 7);
+        const duration = id === 'business' ? 10.4 : 5.5;
+        await controls({ strength: mechanical, x: .66 * Math.sin(phase * Math.PI * 2), y: -.6 * Math.sin(phase * Math.PI), time: phase * duration });
+        await delay(48);
+        await shot(`${id}-motion-${String(i).padStart(3, '0')}`, area);
+        times.push(Math.round(phase * duration * 1000));
+      }
+      await writeFile(join(out, `${id}-motion-times.json`), JSON.stringify(times));
+    }
+  }
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await go('/');
+  await wait('!!document.querySelector(".skills-section")');
+  await js('document.querySelector(".skills-section").scrollIntoView()');
+  await wait(`${ready}===4`);
+  const rest = await js(stats);
+  await delay(280);
+  if (rest.frames !== (await js(stats)).frames) throw Error('Reduced motion did not settle');
+  await shot('reduced-motion');
+  const lost = await js(`(()=>{const gl=document.querySelector('.expertise-surface').getContext('webgl2');window.reviewContext=gl.getExtension('WEBGL_lose_context');window.reviewContext?.loseContext();return !!window.reviewContext})()`);
+  if (lost) {
+    await wait(`${ready}===0`);
+    await shot('context-loss-fallback');
+    await js('window.reviewContext.restoreContext()');
+    await wait(`${ready}===4`);
+  }
+  await js('window.scrollTo(0,0)');
+  await wait(`${ready}===0`);
+  const offscreen = await js(stats);
+  await delay(280);
+  if (offscreen.frames !== (await js(stats)).frames) throw Error('Offscreen surface kept drawing');
+  console.log('Reduced, renderer metrics:', rest, 'context restore:', lost, 'offscreen:', offscreen);
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });
