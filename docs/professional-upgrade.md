@@ -202,3 +202,5 @@ Desktop movement interpolates toward the pointer and back to rest. Coarse input 
 ## Phase Twelve — living identity avatar
 
 Added a centered bilingual Home control with a demand-rendered facial rig sourced from the owner's original Bitmoji. See [the Phase Twelve report](phase-twelve-living-avatar.md) for inventory, architecture, visual limits, bundle data and local review instructions. The existing release blockers remain open, including owner verification of public Bitmoji usage rights.
+
+Phase 12.1 refines visible pitch/yaw, registers the original round mouth interior, adds calm inactivity and wake-up stages, and responds to meaningful interactions using geometry only. See the [Phase 12.1 notes](phase-twelve-living-avatar.md#phase-121--expressive-motion-and-personality) for measured results, recordings and open verification.
