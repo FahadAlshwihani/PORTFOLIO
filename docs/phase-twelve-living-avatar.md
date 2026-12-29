@@ -1,0 +1,66 @@
+# Phase Twelve — Living interactive Bitmoji avatar
+
+## Starting point
+
+Branch `feature/portfolio-professional-upgrade` at `1a93186`. Phase Eleven was already implemented in `946d86f` with the shared Expertise renderer and centralized Arabic display variants. The only pre-existing change was untracked `AGENTS.md`; it remains untouched. The fixed bilingual header had two edge controls and negative space in the middle. The new link occupies that space without changing either edge control, the Hero, LiquidDrag, or the Expertise renderer.
+
+## Source inventory
+
+All 13 decoded files have the prefix **WhatsApp Sticker 2026-12-29 at**; the filename suffixes below are literal. All are single-frame, 512×512 RGBA WebP with meaningful alpha. Decoder metadata and per-pixel hashes are produced by the inventory script. No exact duplicate hashes. The clean open smile has pose similarities to #04 and #10, and #02 and #13 share a similar surprise expression; they are not interchangeable crops.
+
+| # | Filename suffix | Pose; eyes and pupils | Brows; mouth and jaw | Occlusion or extra element | Preparation decision |
+| --- | --- | --- | --- | --- | --- |
+| 01 | 10.43.56 AM.56 AM | Near-front, both open and visible | Relaxed; open smile, slightly lowered jaw | None | Base, eyes, brows, mouth patch |
+| 02 | 10.45.09 AM.09 AM | Front, both wide and visible | Raised; rounded open mouth, lowered jaw | None | Surprise timing and aperture reference, not lower-face transplant |
+| 03 | 10.45.11 AM.11 AM.๘翼 | Front, both partly open and visible | Inner lift; frown, jaw near rest | None | Classification only |
+| 04 | 10.45.13 AM.13 AM | Tilted, one pupil visible | Asymmetric; open smile | None | Wink reference, not a compatible cutout |
+| 05 | 10.45.14 AM.14 AM.¾ | Slight downward pose, narrowed eyes and visible pupils | Lowered; frown, compressed jaw | None | Classification only |
+| 06 | 10.45.16 AM.16 AM.๘翼 | Tilted, one eye open | Asymmetric; tongue out, open jaw | Tongue | Not used |
+| 07 | 10.45.18 AM.18 AM | Turned, pupils visible | Uneven; tight mouth, jaw obscured | Thinking hand | Not used |
+| 08 | 10.45.20 AM.20 AM | Front, eyes open and pupils visible | Raised; mouth and jaw obscured | Hand over mouth | Not used |
+| 09 | 10.45.21 AM.21 AM | Mild tilt, squint, pupils partly visible | Raised inner brows; frown | Hand beside face | Not used |
+| 10 | 10.45.23 AM.23 AM | Tilted, both open and visible | Friendly; soft open smile | Thumbs-up beside face | Friendly expression reference, no extraction |
+| 11 | 10.45.26 AM.26 AM | Front, narrowed eyes and visible pupils | Lowered; mouth obscured | Censorship banner | Not used |
+| 12 | 10.45.27 AM.27 AM | Front, both eyes closed | Relaxed; closed smiling mouth | Hearts across cheeks | Closed-lid contour reference, no extraction |
+| 13 | 10.45.33 AM.33 AM | Front, both wide and visible | Raised or partly obscured; wide-open lowered jaw | External cloud and head effect | Not used |
+
+## Rig and quality decisions
+
+Chose an image-derived **2.5D Canvas renderer**. Stable pixels retain the original shemagh, agal, beard, moustache, nose, skin and silhouette. The clean smile is the only runtime source. Manual landmarks map a fixed 376px calibration crop into normalized coordinates; the scripts generate the landmarks, registered local atlas, base before reconstruction, and neutral reconstruction.
+
+- Extracted both irises from original pixels, continuing the occluded lower rim from the same iris, and isolated the two source eyebrows with hand-fit feathered masks. The eye whites, skin behind the movable eyes and eyebrows, and eyelid Bézier apertures are reconstructed. Pupils are clipped inside separate eyelid contours. This is not a pre-rendered sticker switch.
+- The mouth patch carries the real lip, teeth, moustache, and beard-transition pixels. It uses a pinned piecewise vertical warp with feathered outer edges rather than crossfading faces. Relaxed, smile and laugh use different opening, eyebrow and squint values. Surprise is a restrained widened-eye / brow-raise / open-smile approximation, **not** the source's very different O-shaped mouth.
+- Yaw/pitch/roll combine a restrained outer transform, side-dependent eye width, and independent internal parallax. The enlarged dark/light browser lab and 56/44px swatches were inspected before integration. This is a frontal-source rig informed by several views, not true multi-view texture blending or a volumetric head. Large yaw, independent cheek sculpting, jaw geometry and full source-expression transfer were not attempted: the supplied views are expression changes mixed with occlusion and pose, not clean matching angle plates. Clean neutral left/right three-quarter plates and a separate compatible round-mouth reference would enable those improvements.
+
+## Behavior and accessibility
+
+`faceRig` owns bounded pose and drawing; `avatarBehavior` owns elapsed-time decisions; `mountAvatar` owns passive input and the scheduler. On fine input the pupils lead the head toward the cursor and ease back on pointer exit or timeout. Hover adds a friendly expression with a cooldown. Touch-capability defaults to scroll tracking, with direction, speed threshold, and a surprise cooldown; a real pointer event switches the active input without remounting. No touch interception, pointer capture, or device sensors. Greetings take priority over subdued idle smile, glance, wink and laugh. Blink timing is independent. A single one-shot timer schedules the next event and RAF runs only while interpolating. Hiding, reduced motion, and teardown cancel both.
+
+The centered 56px/44px semantic Home link uses the existing `/#home` section convention and focus state, with an English/Arabic accessible name, visible keyboard outline, and decorative img/canvas. Fallback is the original static smile, visible on initialization, denied motion, unavailable Canvas or atlas failure. No expression announcements. No new route is published: `/__avatar` exists only in development, and the optimized JS did not contain its route or preview component. The build still emits source maps under the existing policy; they can include development guard source text.
+
+## Measured validation
+
+| Measure | Phase Eleven | Phase Twelve |
+| --- | ---: | ---: |
+| Main JS, gzip | 403.95 kB | 404.45 kB (+500 B) |
+| Main CSS, gzip | 12.31 kB | 12.47 kB (+158 B) |
+| Avatar runtime, lazy gzip | — | 3.70 kB |
+| Avatar images | — | 13,930 B static + 69,430 B atlas = 81.4 KiB |
+| Added runtime packages / WebGL contexts | — | 0 / 0 |
+
+Normal first-use requests: one static WebP, one deferred JS chunk, one atlas. Reduced users start with static only. Backing surface is capped at 144²; the sampled desktop used 56². Rendered Chromium at all 12 requested portrait/tablet/desktop/landscape combinations in both languages. No geometry overlap or document overflow; smallest measured gap was 22px at 320px Arabic. Verified keyboard Home from AARC, Back and Forward, Command Palette close and focus restoration; no browser console errors in that check. Pointer frames advanced in sampled bursts (for example 45→49 and 51→55 between captures) and stopped between settled samples (45→45 in the later session). Sampled draw submission high-water mark was 0.50 ms, **not** end-to-end frame timing, idle CPU, GPU timing, memory profiling, or comparative page trace.
+
+58 tests across 20 suites passed. Tests cover bounded pose, priority and cooldown, blink and idle, touch scroll behavior and hybrid switching, no continuous steady drawing, media preference and visibility changes, RAF/timer disposal, asset failure, and reduced-motion Home semantics. Production build succeeded with existing outdated browser-data notices. The browser motion GIF uses actual samples from the local rig lab and is not an on-device scroll recording.
+
+Still pending: actual touch scroll, pinch zoom, mobile Safari timing, reduced-motion and hidden tab on physical devices, full scrolling/interaction regression recordings, Lighthouse/CPU/memory/paint profiling, direct gesture checks for Hero and LiquidDrag, and owner acceptance. Earlier security, staging HTTP status, and source-map requirements remain open. No production deployment. **Owner must verify public Bitmoji usage rights before release.** Source files stayed on the machine; only the two sanitized derivatives are imported, no stickers or contact sheets are copied into the public build, and no metadata, tracking, camera or microphone access is added.
+
+## Local review and regeneration
+
+Use the existing development server, or `npm start` if no server is running. Visit `http://localhost:3000/` for the header and `http://localhost:3000/__avatar` for manual controls and the full expression cycle. Original contact sheet, landmark/texture plates, per-pose browser screenshots, bilingual navbar captures, and animated GIF are available in the local review directory reported with the handoff.
+
+```powershell
+python -B scripts/avatar_sources.py "<owner-source-folder>" "<review-output-folder>"
+python -B scripts/prepare_avatar.py "<owner-source-folder>" src/assets/avatar "<review-output-folder>"
+```
+
+Requires Pillow for asset preparation only. The scripts never write to the source folder. To replace the source, inspect the new contact sheet, update the base hash and coordinates in `prepare_avatar.py`, and match the crop and overlay calibration in `faceRig.js`. Re-run the enlarged dark/light, viewport and fallback checks before changing the shipped textures.
