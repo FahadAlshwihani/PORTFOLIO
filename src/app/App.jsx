@@ -11,6 +11,7 @@ import NotFound from "./NotFound";
 
 const ProjectCasePage = lazy(() => import("../sections/projects/ProjectCasePage"));
 const AvatarPreview = process.env.NODE_ENV === 'development' && lazy(() => import('../components/avatar/AvatarPreview'));
+const ExpertiseLab = process.env.NODE_ENV === 'development' && lazy(() => import('../sections/skills/ExpertiseLab'));
 
 function ProjectsEntry() {
   const [params] = useSearchParams();
@@ -42,6 +43,9 @@ export default function App() {
 
   if (AvatarPreview && window.location.pathname === '/__avatar') {
     return <Suspense fallback={null}><AvatarPreview /></Suspense>;
+  }
+  if (ExpertiseLab && window.location.pathname === '/__expertise') {
+    return <Suspense fallback={null}><ExpertiseLab /></Suspense>;
   }
 
   return (

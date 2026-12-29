@@ -1,0 +1,12 @@
+.diorama-lab { min-height: 100vh; padding: 1.25rem; background: #0c0b10; color: #eee9fa; font: 1rem/1.5 system-ui, sans-serif; }
+.diorama-lab h1 { font-size: 1.2rem; margin: 0 0 .75rem; }
+.diorama-controls { display: flex; gap: .7rem 1rem; align-items: center; flex-wrap: wrap; margin-bottom: .85rem; }
+.diorama-controls label { display: inline-flex; align-items: center; gap: .5rem; font-size: .8rem; }
+.diorama-grid-lab { position: relative; width: fit-content; max-width: 100%; }
+.diorama-grid-lab ol { display: flex; flex-wrap: wrap; gap: .65rem; list-style: none; margin: 0; padding: 0; }
+.diorama-grid-lab li { border: 1px solid #443a52; background: #191323; max-width: 100%; text-align: center; }
+.diorama-grid-lab.light li { background: #e4e2ec; color: #25202c; }
+.diorama-grid-lab li span { display: block; font-size: .85rem; padding: .35rem; }
+.diorama-lab-slot { width: min(540px, calc(100vw - 2.75rem)); height: 330px; }
+.desktop .diorama-lab-slot { width: min(360px, calc(100vw - 2.75rem)); height: 160px; }
+.mobile .diorama-lab-slot { width: min(276px, calc(100vw - 2.75rem)); height: 112px; }
