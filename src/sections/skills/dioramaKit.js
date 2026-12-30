@@ -26,17 +26,17 @@ export function createExpertiseAssets() {
     cap: new CylinderGeometry(.44, .5, 1, 28), pin: new CylinderGeometry(.5, .5, 1, 10),
   };
   const metals = {
-    graphite: [0x363840, .37, .45], satin: [0x202129, .48, .26], rail: [0x777c8d, .29, .56],
-    chamfer: [0x535767, .33, .48], aluminum: [0xb8c0cd, .27, .49], black: [0x0c0d12, .67, .1],
-    board: [0x34313f, .52, .30], lavender: [0xa997d2, .42, .24], trace: [0x77638e, .37, .40],
-    copper: [0xa88967, .36, .48], screen: [0x212431, .35, .2], tile: [0x353b50, .48, .18],
+    graphite: [0x41444d, .36, .35], satin: [0x23252c, .53, .21], rail: [0x9298a8, .34, .50],
+    chamfer: [0x595f71, .34, .43], aluminum: [0xc1c8d3, .31, .48], black: [0x101116, .67, .1],
+    board: [0x343743, .59, .25], lavender: [0xb19ddb, .42, .24], trace: [0x937eb1, .40, .31],
+    copper: [0xbf9c73, .39, .42], screen: [0x191c2b, .35, .18], tile: [0x404861, .48, .16],
   };
   const materials = Object.fromEntries(Object.entries(metals).map(([name, [color, roughness, metalness]]) => [
     name, new MeshStandardMaterial({ color, roughness, metalness }),
   ]));
   Object.assign(materials, {
-    glass: new MeshStandardMaterial({ color: 0x969fc3, roughness: .21, metalness: .22, opacity: .19, transparent: true, depthWrite: false }),
-    pixel: new MeshBasicMaterial({ color: 0xa494c8 }), dim: new MeshBasicMaterial({ color: 0x545175 }),
+    glass: new MeshStandardMaterial({ color: 0x969fc3, roughness: .21, metalness: .22, opacity: .15, transparent: true, depthWrite: false }),
+    pixel: new MeshBasicMaterial({ color: 0xb8a5db }), dim: new MeshBasicMaterial({ color: 0x6e668f }),
     white: new MeshBasicMaterial({ color: 0xe6d7ff }), green: new MeshBasicMaterial({ color: 0x9ad8a2 }),
   });
   return { geometries, materials, dispose() {
@@ -84,7 +84,7 @@ export function makeKit(root, { geometries, materials }) {
   };
   function packet(curve, color = 'white', parent = root) {
     const mesh = lamp(parent, color, 0, 0, 0, .085), target = new Vector3();
-    mesh.scale.set(.049, .049, .112);
+    mesh.scale.set(.065, .065, .145);
     curve.getLengths();
     return (p, visible = true) => {
       mesh.visible = visible;
@@ -180,8 +180,8 @@ function addCorners(box, matrix, points) {
 
 export function frameCamera(camera, bounds, width, height) {
   const aspect = width / height;
-  // At least 5% inset on each edge, also covering angle/hinge intervals.
-  const half = Math.max(bounds.height, bounds.width / aspect) / 1.80;
+  // 4% inset on each limiting edge covers unsampled hinge/angle intervals.
+  const half = Math.max(bounds.height, bounds.width / aspect) / 1.84;
   camera.left = bounds.x - half * aspect;
   camera.right = bounds.x + half * aspect;
   camera.bottom = bounds.y - half;

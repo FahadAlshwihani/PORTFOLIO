@@ -13,12 +13,18 @@
 .capability-list li {
   grid-column: span 2; display: flex; flex-direction: column; align-items: flex-start;
   min-inline-size: 0; padding: clamp(1rem, 2.3vw, 1.65rem);
+  position: relative;
 }
 .capability-list li:is(:first-child, :last-child) { grid-column: span 3; --glass-surface: rgb(29 20 39 / .92); }
-.capability-index { color: #d0b4fc; font: .75rem/1.5 var(--font-mono); }
+.capability-index {
+  color: #d0b4fc; font: .75rem/1.5 var(--font-mono);
+  position: absolute; inset-block-start: clamp(1rem, 2.3vw, 1.65rem);
+  inset-inline-start: clamp(1rem, 2.3vw, 1.65rem);
+}
 .expertise-miniatures { position: relative; }
 .expertise-surface { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
-.capability-visual { display: grid; place-items: center; inline-size: 100%; block-size: clamp(7rem, 15vw, 10rem); margin-block: .2rem .6rem; pointer-events: none; }
+.capability-visual { display: grid; place-items: center; inline-size: 100%; block-size: calc(clamp(7rem, 15vw, 10rem) + 1.125rem); margin-block: .2rem .6rem; pointer-events: none; }
+.capability-list li:nth-child(3) .capability-visual { margin-block-start: 0; margin-block-end: .8rem; }
 .capability-diagram { inline-size: min(100%, 13rem); block-size: 4rem; color: #af8adc; }
 [data-miniature-ready] > .capability-diagram { visibility: hidden; }
 .capability-list h3 { margin: 0; font: 600 clamp(1rem, .95rem + .45vw, 1.35rem)/1.5 var(--font-heading); }
@@ -35,5 +41,5 @@
 }
 @media (max-width: 540px) {
   .capability-list { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-  .capability-visual { block-size: clamp(6.5rem, 31vw, 8rem); }
+  .capability-visual { block-size: calc(clamp(6.5rem, 31vw, 8rem) + 1.125rem); }
 }

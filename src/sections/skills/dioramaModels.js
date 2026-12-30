@@ -54,10 +54,10 @@ export function webModel(root, kit) {
   bevel(overlay, 'lavender', .37, -.27, .145, .43, .135, .038);
 
   const pane = group(root, .57, .30, .247);
-  bevel(pane, 'rail', 0, 0, 0, 1.30, .65, .045);
+  bevel(pane, 'chamfer', 0, 0, 0, 1.30, .65, .045);
   bevel(pane, 'glass', 0, 0, .022, 1.245, .60, .027);
   for (const x of [-.56, .56]) screw(pane, x, .251, .05);
-  for (let i = 0; i < 4; i++) part(pane, 'dim', -.35, .13 - i * .088, .054, .28 - i * .03, .026, .014);
+  for (let i = 0; i < 4; i++) part(pane, 'pixel', -.23, .13 - i * .088, .054, .45 - i * .06, .031, .014);
   moving(browser, pane, overlay, rack);
 
   const send = packet(cable(root, [[-1.1, -.865, .23], [-.65, -.84, .64], [.25, -.84, .78], [1.18, -.84, .52], [1.53, -.61, .03]]));
@@ -119,8 +119,8 @@ export function backendModel(root, kit) {
   cylinder(db, 'rail', 0, 1.7, 0, .38, .035, .38, 'pin');
 
   const incoming = packet(cable(root, [[-2.1, -.67, 1.04], [-1.72, -.665, 1.04], [-1.61, -.655, .77], [-1.6, -.54, .73]]));
-  const api = cable(root, [[-1.14, -.58, .73], [-1.04, -.67, .94], [-.70, -.665, .94], [-.51, -.67, .52], [-.15, -.50, .47]]);
-  const data = cable(root, [[.44, -.57, .17], [.67, -.66, .38], [.88, -.665, .66], [1.35, -.665, .65], [1.54, -.49, .43]], 'copper');
+  const api = cable(root, [[-1.14, -.58, .73], [-1.04, -.67, .94], [-.70, -.665, .94], [-.51, -.67, .52], [-.15, -.50, .47]], 'trace', .025);
+  const data = cable(root, [[.44, -.57, .17], [.67, -.66, .38], [.88, -.665, .66], [1.35, -.665, .65], [1.54, -.49, .43]], 'copper', .025);
   const request = packet(api), reply = packet(api, 'green'), query = packet(data), result = packet(data, 'green');
   return (open, time) => {
     const t = (time / 4.3) % 1, on = open > .045;
@@ -178,7 +178,7 @@ export function deploymentModel(root, kit) {
     for (let i = 0; i < 5; i++) {
       const blade = group(fan);
       blade.rotation.y = i * Math.PI * 2 / 5;
-      part(blade, 'chamfer', .096, 0, 0, .12, .021, .044);
+      part(blade, 'rail', .096, 0, 0, .12, .021, .044);
     }
   }
   for (let i = 0; i < 8; i++) bevel(drawer, 'aluminum', -.559 + i * .15, .257, -.30, .044, .10, .39);
@@ -250,7 +250,7 @@ export function businessModel(root, kit) {
     const z = side * .66;
     const out = group(root, 1.72, -.417, z);
     bevel(out, 'graphite', 0, 0, 0, 1.2, .51, .75);
-    bevel(out, 'rail', 0, .251, 0, 1.2, .080, .75);
+    bevel(out, side === 1 ? 'trace' : 'rail', 0, .251, 0, 1.2, .080, .75);
     bevel(out, 'black', .03, .301, .001, .81, .065, .505);
     bevel(out, 'glass', .03, .341, .001, .811, .027, .507);
     for (const x of [-.4, .4]) part(out, 'dim', x, .39, .14, .077, .028, .078);

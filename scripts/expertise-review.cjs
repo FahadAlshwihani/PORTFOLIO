@@ -115,7 +115,7 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
   if (mode === 'proof') return;
 
   for (const dir of ['record', 'regression'].includes(mode) ? [] : ['en', 'ar']) {
-    await view(1440, 1100);
+    await view(1440, 1150);
     await js(`localStorage.setItem('language', '${dir}')`);
     await go('/');
     await wait(`document.documentElement.lang==='${dir}' && !!document.querySelector('.skills-section')`);
@@ -126,6 +126,16 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
     const active = await js(stats);
     await delay(450);
     if (active.frames !== (await js(stats)).frames) throw Error('Desktop resting surface did not settle');
+    if (mode === 'phase13' && dir === 'en') {
+      const before = await js(stats);
+      const center = await js(`(()=>{const r=document.querySelector('[data-miniature="deployment"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:center[0],y:center[1]});
+      await delay(900);
+      const active = await js(stats);
+      if (+active.frames <= +before.frames) throw Error('No pointer-driven frames');
+      console.log('Expertise desktop:',{before,active});
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:12,y:120});
+    }
     for (const [width, height] of [[320,568],[375,667],[390,844],[430,932],[768,1024],[1024,768],[1920,1080]]) {
       const mobile = width < 850;
       await view(width, height, mobile);
@@ -257,6 +267,60 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
       await writeFile(join(out, `${id}-motion-times.json`), JSON.stringify(times));
     }
   }
+  if (mode === 'phase13') {
+    await view(1024, 720);
+    await go('/');
+    await wait('!!document.querySelector(".expertise-reveal")');
+    const reference = await js(`(() => {
+      const a=getComputedStyle(document.querySelector('.experience-company'));
+      const b=getComputedStyle(document.querySelector('.expertise-reveal .reveal-content'));
+      const hero=document.querySelector('#home');
+      return { reference:[a.transitionProperty,a.transitionDuration,a.transitionTimingFunction], reuse:[b.transitionProperty,b.transitionDuration,b.transitionTimingFunction], hero:!!hero.querySelector('.reveal-chapter') };
+    })()`);
+    if (JSON.stringify(reference.reference)!==JSON.stringify(reference.reuse) || reference.hero) throw Error(JSON.stringify(reference));
+    console.log('Motion parity:',reference);
+    async function sweep(name, steps, reverse = false, delayMs = 65) {
+      const max = await js('document.documentElement.scrollHeight - innerHeight');
+      for (let i=0;i<=steps;i++) {
+        const p=reverse?1-i/steps:i/steps;
+        await js(`window.scrollTo({top:${Math.round(max*p)},behavior:'instant'})`);
+        await delay(delayMs);
+        await shot(`${name}-${String(i).padStart(3,'0')}`);
+      }
+    }
+    await sweep('scroll-down', 27);
+    await sweep('scroll-up', 27, true);
+    await sweep('scroll-fast', 12, false, 32);
+    // Keep unchanged Hero boundaries in the first/last viewport captures.
+    const contact='.contact-section', experience='.experience-chapter', expertise='.expertise-reveal';
+    for (const selector of [experience, expertise, contact]) {
+      await js('window.scrollTo({top:0,behavior:"instant"})');
+      await wait(`!document.querySelector('${selector}').classList.contains('is-visible')`);
+      await show(selector);
+      await wait(`document.querySelector('${selector}').classList.contains('is-visible')`);
+      const key=selector.slice(1);
+      for (let i=0;i<7;i++) { await delay(85); await shot(`${key}-${String(i).padStart(3,'0')}`); }
+    }
+    await js('window.scrollTo({top:0,behavior:"instant"})');
+    await wait('!document.querySelector(".contact-section").classList.contains("is-visible")');
+    await js('document.querySelector("#contact-whatsapp").focus({preventScroll:true})');
+    if (!(await js('Number(getComputedStyle(document.querySelector(".contact-terminal")).opacity) === 1'))) throw Error('Focus stayed invisible');
+    await js('document.activeElement.blur()');
+    await go('/projects/aarc');
+    await wait('!!document.querySelector(".engineering-study summary")');
+    await js('document.querySelector(".engineering-study summary").click()');
+    await show('.engineering-lead');
+    await wait('document.querySelector(".engineering-lead").parentNode.classList.contains("is-visible")');
+    await delay(510);
+    await shot('case-study');
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await go('/');
+    await wait('!!document.querySelector(".expertise-reveal")');
+    const reduced = await js(`[...document.querySelectorAll('.reveal-content')].every(e=>{const s=getComputedStyle(e);return s.opacity==='1' && s.transform==='none';})`);
+    if (!reduced) throw Error('Some shared content remains hidden in reduced motion');
+    await sweep('scroll-reduced', 17);
+    await view(1440,1040);
+  }
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await go('/');
   await wait('!!document.querySelector(".skills-section")');
@@ -273,7 +337,7 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
     await js('window.reviewContext.restoreContext()');
     await wait(`${ready}===4`);
   }
-  await js('window.scrollTo(0,0)');
+  await js('window.scrollTo({top:0,behavior:"instant"})');
   await wait(`${ready}===0`);
   const offscreen = await js(stats);
   await delay(280);

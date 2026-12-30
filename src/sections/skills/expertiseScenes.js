@@ -5,19 +5,19 @@ import { backendModel, businessModel, deploymentModel, webModel } from './dioram
 export { createExpertiseAssets };
 
 const models = {
-  web: [webModel, [3.4, 2.8, 9]],
-  backend: [backendModel, [2.65, 4.85, 8]],
-  deployment: [deploymentModel, [3.65, 2.9, 9]],
-  business: [businessModel, [2.2, 5.65, 7.5]],
+  web: [webModel, [2.8, 2.25, 9]],
+  backend: [backendModel, [2.25, 4.4, 8]],
+  deployment: [deploymentModel, [3.9, 2.65, 9]],
+  business: [businessModel, [1.75, 5.25, 7.5]],
 };
 
 export function createExpertiseScene(id, assets) {
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xcdd1e5, 0x827697, 1.6));
+  scene.add(new HemisphereLight(0xe5e9f7, 0x8c7e98, 1.85));
   for (const [color, intensity, position] of [
-    [0xf1f3ff, 3.15, [-4, 7, 6]],
-    [0xb2bdde, .95, [4, 2, 5]],
-    [0xbda1fa, 2.25, [2, 4, -5]],
+    [0xf5f5ff, 3.50, [-4, 7, 6]],
+    [0xc6d0ea, 1.15, [4, 2, 5]],
+    [0xcbb5fe, 2.35, [2, 4, -5]],
   ]) {
     const light = new DirectionalLight(color, intensity);
     light.position.set(...position);
@@ -33,7 +33,7 @@ export function createExpertiseScene(id, assets) {
   const animate = build(root, kit);
   kit.finish();
   function pose(open, x, y, t) {
-    root.rotation.set(y * .20, x * .275, 0);
+    root.rotation.set(y * .16, x * .24, 0);
     animate(open, t);
   }
   const bounds = framingEnvelope(root, camera, pose);
