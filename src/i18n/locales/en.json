@@ -209,7 +209,7 @@
     "videoUnsupported": "Your browser does not support HTML video.",
     "shareVideo": "Share video",
     "shareVideoAria": "Share {{title}} showcase video",
-    "shareVideoText": "View the {{title}} project showcase in Fahad Al-Shwihani's portfolio.",
+    "shareVideoText": "View the {{title}} project showcase in Fahad Alshwihani's portfolio.",
     "sharedVideo": "Shared",
     "copiedVideoLink": "Link copied",
     "shareVideoFailed": "Unable to share",
@@ -813,7 +813,7 @@
     "note": "Response time usually within 24 hours."
   },
   "footer": {
-    "copyright": "© {{year}} Fahad Al-Shwihani",
-    "signature": "Designed & Developed by Fahad Al-Shwihani"
+    "copyright": "© {{year}} Fahad Alshwihani",
+    "signature": "Designed & Developed by Fahad Alshwihani"
   }
 }
