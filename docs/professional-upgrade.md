@@ -211,3 +211,5 @@ Phase 12.1 refines visible pitch/yaw, registers the original round mouth interio
 Phase 12.2 removes whole-head compression and the smile from the neutral texture, introduces distinct coordinated expressions, and keeps sleeping relaxed until the waking transition completes. See the [Phase 12.2 visual review](phase-twelve-living-avatar.md#phase-122--stable-head-and-independent-expressions) for measurements, browser evidence, and pending physical-device acceptance.
 
 Phase 12.3 retains the rigid 2.5D head and polishes rim/jaw coordination, expression timing, and local header contrast. See the [final local visual review](phase-twelve-living-avatar.md#phase-123--final-facial-and-composition-polish). It is ready for owner visual acceptance; production gates remain open.
+
+Phase 12.3.2 replaces the detached lip patch with [registered original lower-face textures](phase-twelve-living-avatar.md#phase-1232--original-mouth-fidelity). The avatar behavior, header, and Phase 11.1 dioramas are unchanged. Owner visual review and all production release gates remain open.

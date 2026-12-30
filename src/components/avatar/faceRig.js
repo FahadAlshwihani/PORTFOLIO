@@ -62,66 +62,38 @@ function paintEye(ctx, image, e, openness, pose, side) {
   ctx.stroke();
 }
 
-function paintMouth(ctx, image, { smile, mouth, round, yaw, lowerJaw = 0 }) {
-  const cx = x(257) + d(yaw * 1.7);
-  const openedRound = round * limit(mouth * 2.2, 0, 1);
-  // Keep the moustache and head locked to the base. Move only internal chin
-  // and beard shading, then seat the opening beneath the upper lip.
-  const jaw = lowerJaw * openedRound;
-  if (jaw > .003) {
+// Each path begins at the same registered resting texture. When a reaction
+// interrupts another, both retreat towards rest instead of overlapping two
+// unrelated mouths. Inputs and their timing still belong to the existing rig.
+export function mouthSample({ smile, mouth, round, lowerJaw = 0 }) {
+  const r = round * limit(mouth / .64, 0, 1);
+  const s = Math.max(0, (smile - .07) / .87,
+    (mouth - .035) / .315 * limit(1 + smile, 0, 1) * (1 - round) ** 3) * (1 - round);
+  const tense = limit((-smile - .20) / .71, 0, 1) * (1 - round);
+  const smileTravel = s - Math.max(r, tense);
+  if (smileTravel >= 1) return [4, 5, Math.min(4 * (smileTravel - 1), 3 * limit((mouth - .35) / .63, 0, 1))];
+  if (smileTravel >= 0) return [0, 1, smileTravel * 4];
+  if (tense > r) return [0, 15, 3 * (tense - Math.max(s, r))];
+  const depth = 2 * limit((lowerJaw - .57) / .43, 0, 1);
+  return [0, 8, (r - Math.max(s, tense)) * (5 + depth)];
+}
+
+function drawMouthPlate(ctx, image, index) {
+  // Atlas coordinates and destination match scripts/avatar_lower_face.py.
+  ctx.drawImage(image, 1 + index % 4 * 85, 242 + Math.floor(index / 4) * 56, 83, 54,
+    x(178), y(272), d(157), d(101));
+}
+
+function paintMouth(ctx, image, pose) {
+  const [start, next, position] = mouthSample(pose);
+  const i = Math.floor(position);
+  const first = i ? next + i - 1 : start;
+  const fraction = position - i;
+  drawMouthPlate(ctx, image, first);
+  if (fraction > .005) {
     ctx.save();
-    ctx.globalAlpha = jaw;
-    ctx.drawImage(image, 240, 288, 103, 59, x(204), y(320), d(103), d(59));
-    ctx.restore();
-  }
-  const positive = Math.max(0, smile);
-  const w = d((30 + 17 * positive + 3 * Math.max(0, -smile)) * (1 - .48 * round));
-  const cy = y(308 + round * 5);
-  const corner = cy - d(smile * 9);
-  const top = cy - d(1 + 14 * mouth * round);
-  const bottom = cy + d(2 + mouth * (21 + 6 * round));
-  // Lip tissue has a minimum height even when there is no visible gap.
-  // Register its upper and lower halves against the moving mouth edges;
-  // only the interior is clipped to the aperture.
-  const lipOpacity = (1 - openedRound) * limit((.66 - mouth) / .41, 0, 1);
-  if (lipOpacity > .004) {
-    ctx.save();
-    ctx.globalAlpha = lipOpacity;
-    const upperEdge = corner + (top - corner) * .75;
-    const lowerEdge = corner + (bottom - corner) * .75;
-    // A continuous sprite span avoids vertical seams in intermediate smiles.
-    const span = w * (1 - mouth * .31);
-    ctx.drawImage(image, 240, 192, 68, 7, cx-span, upperEdge - d(5.8), span*2, d(7));
-    ctx.drawImage(image, 240, 198, 68, 18, cx-span, lowerEdge - d(3), span*2, d(15));
-    ctx.restore();
-  }
-  ctx.save();
-  ctx.globalAlpha = 1 - openedRound;
-  ctx.beginPath();
-  ctx.moveTo(cx - w, corner);
-  ctx.bezierCurveTo(cx - w * .75, top, cx + w * .75, top, cx + w, corner);
-  ctx.bezierCurveTo(cx + w * .64, bottom, cx - w * .64, bottom, cx - w, corner);
-  ctx.closePath();
-  ctx.clip();
-  const py = Math.min(top, corner);
-  const h = Math.max(bottom, corner) - py;
-  // One silhouette for all channels. Fade only the registered pixels inside
-  // it, never two independent lips, cheek patches or beard outlines.
-  const opening = limit(mouth * 2.8, 0, 1);
-  const smileInk = opening * (1 - round);
-  if (smileInk > .002) {
-    ctx.globalAlpha = smileInk * (1 - openedRound);
-    ctx.drawImage(image, 240, 218, 104, 42, cx-w, py, w*2, h);
-  }
-  ctx.restore();
-  if (openedRound > .004) {
-    // The rim and interior remain one photographed local texture. Its
-    // upper attachment stays fixed as the lower rim follows jaw intent.
-    const width = d(28 + 28 * mouth - 7 * lowerJaw);
-    const height = d(5 + 34 * mouth + 11 * jaw);
-    ctx.save();
-    ctx.globalAlpha = openedRound;
-    ctx.drawImage(image, 310, 128, 64, 56, cx - width / 2, y(302), width, height);
+    ctx.globalAlpha = fraction;
+    drawMouthPlate(ctx, image, next + i);
     ctx.restore();
   }
 }
