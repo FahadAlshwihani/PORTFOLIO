@@ -24,6 +24,26 @@ jest.mock('../../hooks/useSharedRAF', () => ({
   },
 }));
 
+test('a child losing implicit touch capture does not cancel showcase swipe', () => {
+  const change = jest.fn();
+  const slides = ['a','b','c'].map(title => ({id:title,title,background:'#000'}));
+  const { container } = render(<LiquidDrag slides={slides} index={0} onChange={change} dir="ltr" label="Slides">
+    {(go,title,art) => <>{title}{art}</>}
+  </LiquidDrag>);
+  const root = container.querySelector('.liquid-showcase');
+  const target = root.querySelector('.showcase-art-frame');
+  function dispatch(type, x, element) {
+    const event = new MouseEvent(type,{bubbles:true,clientX:x,clientY:200});
+    Object.defineProperty(event,'pointerId',{value:1});
+    fireEvent(element,event);
+  }
+  dispatch('pointerdown', 270, target);
+  dispatch('pointermove', 170, target);
+  dispatch('lostpointercapture', 170, target);
+  dispatch('pointerup', 120, root);
+  expect(change).toHaveBeenCalledWith(1);
+});
+
 test('waits for the incoming texture and draws the endpoint before committing selection', async () => {
   mockDraw.mockReturnValue(true);
   jest.useFakeTimers();

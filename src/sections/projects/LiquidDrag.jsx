@@ -319,6 +319,10 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     }
     function up(event) {
       if (gesture?.id !== event.pointerId) return;
+      // Touch implicitly captures on the original hit element. Transferring
+      // capture to the showcase bubbles that child's lostcapture event here;
+      // it is not the end of the showcase's gesture.
+      if (event.type === 'lostpointercapture' && event.target !== root) return;
       const { x, y, bounds, step, axis, speed, lastDrawn } = gesture;
       gesture = undefined;
       if (root.hasPointerCapture?.(event.pointerId)) root.releasePointerCapture(event.pointerId);
