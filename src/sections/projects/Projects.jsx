@@ -31,14 +31,14 @@ export default function Projects({ initialSlug }) {
   const counter = t('projects.showcaseCounter', { current: number.format(index + 1), total: number.format(projects.length) });
 
   return (
-    <Reveal as="section" preset="section" threshold={0.06} resetOnExit className="projects-section projects-reveal" aria-labelledby="projects-showcase-title">
+    <section className="projects-section" aria-labelledby="projects-showcase-title">
       <LiquidDrag slides={slides} index={index} dir={i18n.dir()} label={t('projects.carouselLabel')}
         onChange={(next) => { setIndex(next); rememberProject(projects[next].slug); }}>
         {(go, title, artwork) => <>
-          <header className="showcase-heading">
+          <Reveal as="header" chapter className="showcase-heading"><div className="reveal-content">
             <h2 id="projects-showcase-title"><ArabicDisplay>{t('projects.eyebrow')}</ArabicDisplay> <span className="showcase-heading-divider" aria-hidden="true">/</span> <ArabicDisplay>{t('projects.title')}</ArabicDisplay></h2>
             <p className="visually-hidden">{t('projects.subtitle')}</p>
-          </header>
+          </div></Reveal>
           {title}
           <div className="showcase-stage">
             {artwork}
@@ -49,13 +49,13 @@ export default function Projects({ initialSlug }) {
             </div>
           </div>
           <div className="showcase-bottom">
-            <div className="showcase-summary-stack">
+          <Reveal chapter><div className="showcase-summary-stack reveal-content">
               {projects.map(({ slug, subtitle }, position) => (
                 <p className="showcase-summary" key={slug} aria-hidden={position !== index ? true : undefined}>
                   <ArabicDisplay tokens>{subtitle}</ArabicDisplay>
                 </p>
               ))}
-            </div>
+            </div></Reveal>
             <Link id="showcase-explore" className="showcase-explore" to={projectPath(project.slug)}
               state={{ showcaseDepth: 1 }}
               onClick={(event) => {
@@ -73,6 +73,6 @@ export default function Projects({ initialSlug }) {
           <p className="visually-hidden" aria-live="polite" aria-atomic="true">{counter}. {project.title}</p>
         </>}
       </LiquidDrag>
-    </Reveal>
+    </section>
   );
 }

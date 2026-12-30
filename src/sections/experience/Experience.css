@@ -250,16 +250,6 @@
   opacity: .075;
 }
 
-.experience-logo,
-.experience-company,
-.experience-role,
-.experience-description-line,
-.experience-chip {
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity .5s ease, transform .5s ease;
-}
-
 .experience-logo {
   transform: translateY(16px) scale(.92);
   transition-delay: .6s;

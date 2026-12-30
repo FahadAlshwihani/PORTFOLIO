@@ -70,6 +70,39 @@
   }
 }
 .reveal.reveal--lightweight { filter: none; transition-property: opacity, transform; }
-.reveal:focus-within, .profile-section:focus-within {
+.reveal:focus-within {
   opacity: 1; transform: none; filter: none; transition: none;
+}
+
+/* Timeline content motion, not the separate spine/dot/logo choreography.
+   Observe a stationary boundary so the moving child cannot retarget itself. */
+.reveal-chapter.reveal-ready > .reveal-content,
+.experience-logo, .experience-company, .experience-role,
+.experience-description-line, .experience-chip {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+.reveal-chapter.reveal-ready:not(.is-visible) > .reveal-content:not(:focus-within) {
+  pointer-events: none;
+}
+
+.reveal-chapter.reveal-ready:is(.is-visible, :focus-within) > .reveal-content {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.reveal-chapter.reveal-ready:focus-within > .reveal-content { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-chapter.reveal-ready > .reveal-content,
+  .reveal-chapter.reveal-ready:is(.is-visible, :focus-within) > .reveal-content,
+  .reveal-chapter.reveal-ready:not(.is-visible) > .reveal-content:not(:focus-within) {
+    transition: none;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
 }

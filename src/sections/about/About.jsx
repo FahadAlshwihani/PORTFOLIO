@@ -37,9 +37,10 @@ const Profile = () => {
   const specializationItems = t('profile.specialization.items', { returnObjects: true });
 
   return (
-    <Reveal as="section" threshold={0.1} className="profile-section">
+    <section className="profile-section">
       <div className="profile-inner">
         <div className="profile-editorial">
+          <Reveal chapter><div className="reveal-content">
           {/* .profile-eyebrow is a pure class selector (no tag qualifier),
               so promoting this from <p> to <h2> is a semantic-only change —
               identical CSS applies either way. Was the only main section
@@ -62,7 +63,9 @@ const Profile = () => {
             <Link to={sectionDestination('certifications')} state={sectionFocus}><bdi dir="ltr">AWS Certified Cloud Practitioner</bdi></Link>
             <a href={professionalLinks.github} target="_blank" rel="noopener noreferrer"><bdi dir="ltr">GitHub</bdi></a>
           </div>
-          <section id="certifications" className="profile-certifications" aria-labelledby="profile-certifications-title">
+          </div></Reveal>
+          <Reveal chapter as="section" id="certifications" className="profile-certifications" aria-labelledby="profile-certifications-title">
+            <div className="reveal-content">
             <h3 id="profile-certifications-title" className="profile-meta-label">
               <ArabicDisplay>{t('profile.certifications.title')}</ArabicDisplay>
             </h3>
@@ -84,10 +87,11 @@ const Profile = () => {
                 </li>
               ))}
             </ul>
-          </section>
+            </div>
+          </Reveal>
         </div>
 
-        <div className="profile-meta">
+        <Reveal chapter><div className="profile-meta reveal-content">
           <section className="profile-meta-row" aria-labelledby="core-technologies-title">
             <h3 id="core-technologies-title" className="profile-meta-label"><ArabicDisplay>{t('profile.coreTechnologies.title')}</ArabicDisplay></h3>
             <dl className="profile-core-tools">
@@ -111,9 +115,9 @@ const Profile = () => {
             <span className="profile-meta-value">{t('profile.location.value')}</span>
           </div>
 
-        </div>
+        </div></Reveal>
       </div>
-    </Reveal>
+    </section>
   );
 };
 

@@ -127,11 +127,11 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
     <main id="main-content" tabIndex={-1} className="project-case-page">
       <article className="project-case">
         {back}
-            <Reveal as="header" preset="title" className="project-case-header projects-reveal">
+            <Reveal as="header" chapter className="project-case-header"><div className="reveal-content">
               <h1 id="project-case-title" className="project-case-title" tabIndex={-1}>{project.title}</h1>
               {project.subtitle && <p className="project-case-subtitle"><ArabicDisplay tokens>{project.subtitle}</ArabicDisplay></p>}
               {project.badge && <span className="project-case-badge">{project.badge}</span>}
-            </Reveal>
+            </div></Reveal>
 
             {media.type === 'video' && (
               <div className="project-case-media-block">
@@ -153,7 +153,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
                 {videoError && <p className="project-case-video-error" role="status">
                   {t('projects.videoError')} <a href={media.src}>{t('projects.openVideo')}</a>
                 </p>}
-                <div className="project-case-media-actions">
+                <Reveal chapter><div className="project-case-media-actions reveal-content">
                   <button
                     type="button"
                     className="project-case-share"
@@ -166,45 +166,45 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
                   <span className="project-case-share-status" role="status" aria-live="polite">
                     {shareStatus}
                   </span>
-                </div>
+                </div></Reveal>
               </div>
             )}
 
             {media.type === 'images' && activeImage && (
-              <div className="project-case-media-block">
-                <div className="project-case-media project-case-media--images">
+              <Reveal chapter className="project-case-media-block">
+                <div className="project-case-media project-case-media--images reveal-content">
                   <img src={activeImage.src} alt={activeImageAlt} decoding="async" />
                 </div>
-              </div>
+              </Reveal>
             )}
 
             {infoRows.length > 0 && (
-              <div className="project-case-info">
+              <Reveal chapter><div className="project-case-info reveal-content">
                 {infoRows.map((row) => (
                   <div className="project-case-info-item" key={row.key}>
                     <span className="project-case-info-label">{row.label}</span>
                     <span className="project-case-info-value">{row.value}</span>
                   </div>
                 ))}
-              </div>
+              </div></Reveal>
             )}
 
             <EngineeringStudy project={project} t={t} />
             <div className="project-case-body">
               <div className="project-case-narrative">
             {overviewSegments.length > 0 && (
-              <Reveal as="section" preset="paragraph" className="project-case-section projects-reveal">
+              <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
                 <h2 className="project-case-heading"><ArabicDisplay>{t('projects.overviewLabel')}</ArabicDisplay></h2>
                 <p className="project-case-overview">
                   {overviewSegments.map((seg, i) => (
                     <span key={i} className={seg.h ? 'project-case-highlight' : undefined}>{seg.t}</span>
                   ))}
                 </p>
-              </Reveal>
+              </div></Reveal>
             )}
 
             {architectureRows.length > 0 && (
-              <Reveal as="section" preset="card" className="project-case-section projects-reveal">
+              <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
                 <h2 className="project-case-heading"><ArabicDisplay>{t('projects.architectureLabel')}</ArabicDisplay></h2>
                 <div className="project-case-architecture">
                   {architectureRows.map((row) => (
@@ -214,51 +214,51 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
                     </div>
                   ))}
                 </div>
-              </Reveal>
+              </div></Reveal>
             )}
 
             {project.highlights?.length > 0 && (
-              <section className="project-case-section">
+              <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
                 <h2 className="project-case-heading">{t('projects.highlightsLabel')}</h2>
                 <ul className="project-case-checklist">
                   {project.highlights.map((item, i) => <li key={i}>{item}</li>)}
                 </ul>
-              </section>
+              </div></Reveal>
             )}
 
             {project.challenges?.length > 0 && (
-              <section className="project-case-section">
+              <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
                 <h2 className="project-case-heading">{t('projects.challengesLabel')}</h2>
                 <ul className="project-case-list">
                   {project.challenges.map((item, i) => <li key={i}>{item}</li>)}
                 </ul>
-              </section>
+              </div></Reveal>
             )}
 
             {project.solutions?.length > 0 && (
-              <section className="project-case-section">
+              <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
                 <h2 className="project-case-heading">{t('projects.solutionsLabel')}</h2>
                 <ul className="project-case-list">
                   {project.solutions.map((item, i) => <li key={i}>{item}</li>)}
                 </ul>
-              </section>
+              </div></Reveal>
             )}
 
               </div>
               <div className="project-case-support">
             {project.tags?.length > 0 && (
-              <Reveal as="section" preset="card" className="project-case-section projects-reveal">
+              <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
                 <h2 className="project-case-heading">{t('projects.technologiesLabel')}</h2>
                 <div className="project-case-tech-grid">
                   {project.tags.map((tag, i) => (
                     <span className="project-case-chip" key={i}>{tag}</span>
                   ))}
                 </div>
-              </Reveal>
+              </div></Reveal>
             )}
 
             {gallery.length > 0 && (media.type === 'video' || gallery.length > 1) && (
-              <section className="project-case-section">
+              <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
                 <h2 className="project-case-heading">{t('projects.galleryLabel')}</h2>
                 {media.type === 'video' && activeImage && (
                   <div className="project-case-media project-case-media--images">
@@ -279,10 +279,10 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
                     </button>
                   ))}
                 </div>
-              </section>
+              </div></Reveal>
             )}
 
-            <section className="project-case-section">
+            <Reveal as="section" chapter className="project-case-section"><div className="reveal-content">
               <h2 className="project-case-heading">{t('projects.linksLabel')}</h2>
               <div className="project-case-link-list">
                 <a
@@ -311,7 +311,7 @@ export function ProjectCaseContent({ project, media, t, back, previous, next }) 
                   </a>
                 )}
               </div>
-            </section>
+            </div></Reveal>
               </div>
             </div>
         <nav className="project-case-pagination" aria-label={t('projects.carouselLabel')}>

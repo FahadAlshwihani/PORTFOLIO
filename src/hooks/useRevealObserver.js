@@ -22,10 +22,9 @@ function getPool(threshold, resetOnExit) {
   if (pool) return pool;
 
   const callbacks = new Map();
-  const observer =
-    typeof IntersectionObserver === 'undefined'
-      ? null
-      : new IntersectionObserver(
+  let observer = null;
+  try {
+    if (typeof IntersectionObserver !== 'undefined') observer = new IntersectionObserver(
           entries => {
             for (const entry of entries) {
               const cb = callbacks.get(entry.target);
@@ -34,6 +33,7 @@ function getPool(threshold, resetOnExit) {
           },
           { threshold: resetOnExit ? [...new Set([EXIT_THRESHOLD, threshold])] : threshold }
         );
+  } catch { /* Visibility is progressive enhancement. */ }
 
   pool = { observer, callbacks };
   pools.set(key, pool);
@@ -43,6 +43,7 @@ function getPool(threshold, resetOnExit) {
 export default function useRevealObserver(threshold, onChange, { once = false, resetOnExit = false } = {}) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
+  const [ready, setReady] = useState(false);
 
   // Keep the latest onChange without re-subscribing the observer for it.
   const onChangeRef = useRef(onChange);
@@ -58,6 +59,7 @@ export default function useRevealObserver(threshold, onChange, { once = false, r
       pool.callbacks.delete(el);
     };
     const handler = entry => {
+      setReady(true);
       const { isIntersecting, intersectionRatio = isIntersecting ? 1 : 0 } = entry;
       if (once) {
         if (!isIntersecting) return;
@@ -95,10 +97,11 @@ export default function useRevealObserver(threshold, onChange, { once = false, r
     }
 
     pool.callbacks.set(el, handler);
-    pool.observer.observe(el);
+    try { pool.observer.observe(el); }
+    catch { pool.callbacks.delete(el); handler({ isIntersecting: true }); }
 
     return unregister;
   }, [threshold, once, resetOnExit]);
 
-  return [ref, visible];
+  return [ref, visible, ready];
 }

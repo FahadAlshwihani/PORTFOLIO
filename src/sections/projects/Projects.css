@@ -432,9 +432,6 @@ a.project-case-link:focus-visible {
 .project-case-pagination span { color: #b8aecb; font-size: .82rem; }
 .project-case-video-error { color: #ffd7ce; }
 .project-case-video-error a { color: inherit; }
-/* Keep Reveal's timing and offsets, without filtering or flattening the canvas. */
-.reveal.projects-reveal { filter: none; transition-property: opacity, transform; }
-.projects-reveal.reveal.is-visible { filter: none; }
 
 .projects-section { width: 100%; min-width: 0; color: white; }
 .liquid-showcase {

@@ -21,8 +21,8 @@ function ContactIcon({ name }) {
 export default function Contact() {
   const { t } = useTranslation();
   return (
-    <Reveal as="section" preset="section" threshold={0.08} resetOnExit className="contact-section reveal--lightweight" aria-labelledby="contact-title">
-      <div className="contact-terminal terminal-surface">
+    <Reveal as="section" chapter className="contact-section" aria-labelledby="contact-title">
+      <div className="contact-terminal terminal-surface reveal-content">
         <div className="contact-terminal-header" dir="ltr" aria-hidden="true">
           <span className="contact-terminal-dots"><i /><i /><i /></span>
           <span>fahad@portfolio:~$</span>

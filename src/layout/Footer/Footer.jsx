@@ -7,10 +7,10 @@ const Footer = () => {
   const { t } = useTranslation();
   return (
     <footer className="site-footer">
-      <Reveal as="div" preset="subtitle" className="footer-inner">
+      <Reveal chapter><div className="footer-inner reveal-content">
         <span className="footer-copyright">{t("footer.copyright", { year: new Date().getFullYear() })}</span>
         <span className="footer-signature">{t("footer.signature")}</span>
-      </Reveal>
+      </div></Reveal>
     </footer>
   );
 };

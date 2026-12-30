@@ -23,6 +23,7 @@ export default function Reveal({
   onVisibleChange,
   once = false,
   resetOnExit = false,
+  chapter = false,
   children,
   ...rest
 }) {
@@ -31,12 +32,12 @@ export default function Reveal({
   // Reuse origin/main's observer pool for both modes. Reversible reveals
   // stay subscribed indefinitely; `once` reveals remove only their own
   // target from the shared pool after the first intersection.
-  const [ref, visible] = useRevealObserver(observerThreshold, onVisibleChange, { once, resetOnExit });
+  const [ref, visible, ready] = useRevealObserver(observerThreshold, onVisibleChange, { once, resetOnExit });
 
   // Presets bring their own `reveal`/`reveal--*` classes and built-in CSS.
   // Without a preset, this only adds the visibility toggle to the caller's
   // hand-authored section animation.
-  const classes = [preset ? 'reveal' : '', preset ? `reveal--${preset}` : '', className, visible ? 'is-visible' : '']
+  const classes = [preset ? 'reveal' : '', preset ? `reveal--${preset}` : '', chapter && 'reveal-chapter', chapter && ready && 'reveal-ready', className, visible ? 'is-visible' : '']
     .filter(Boolean)
     .join(' ');
 

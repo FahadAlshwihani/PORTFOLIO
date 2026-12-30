@@ -75,3 +75,17 @@ test('reset-on-exit reveals use entrance hysteresis without threshold flicker', 
   act(() => observer.callback([{ target: element, isIntersecting: false, intersectionRatio: 0 }]));
   expect(element).not.toHaveClass('is-visible');
 });
+
+test('chapter motion is visible until the Experience observer has reported and then reverses', () => {
+  const { container, unmount } = render(<Reveal chapter><div className="reveal-content">Profile</div></Reveal>);
+  const element = container.firstChild;
+  const observer = observers[0]; // the existing 0.2 standard pool
+  expect(observer.options.threshold).toBe(.2);
+  expect(element).not.toHaveClass('reveal-ready');
+  act(() => observer.callback([{ target: element, isIntersecting: true, intersectionRatio: .05 }]));
+  expect(element).toHaveClass('reveal-ready', 'is-visible');
+  act(() => observer.callback([{ target: element, isIntersecting: false }]));
+  expect(element).not.toHaveClass('is-visible');
+  unmount();
+  expect(observer.unobserve).toHaveBeenCalledWith(element);
+});

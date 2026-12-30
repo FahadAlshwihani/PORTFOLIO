@@ -45,7 +45,7 @@ const originalObserver = window.IntersectionObserver;
 beforeAll(() => {
   window.IntersectionObserver = class {
     constructor(callback, { threshold }) {
-      this.callback = Array.isArray(threshold) ? callback : null;
+      this.callback = threshold === .2 ? callback : null;
     }
     observe(target) { if (this.callback) revealTargets.set(target, this.callback); }
     unobserve(target) { revealTargets.delete(target); }
@@ -93,20 +93,22 @@ test('uses one navigation pair and keeps sizing titles out of the accessibility 
   expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
 });
 
-test('the section reveal reverses without remounting the carousel or resetting the selected project', () => {
+test('the heading reveal reverses without animating or remounting the carousel', () => {
   const { container } = render(<Tree />);
   const section = container.querySelector('.projects-section');
   const canvas = section.querySelector('canvas');
+  const heading = section.querySelector('.showcase-heading');
+  expect(canvas.closest('.reveal-content')).toBeNull();
   const reveal = (isIntersecting, intersectionRatio) => act(() => {
-    revealTargets.get(section)([{ target: section, isIntersecting, intersectionRatio }]);
+    revealTargets.get(heading)([{ target: heading, isIntersecting, intersectionRatio }]);
   });
   reveal(true, .2);
-  expect(section).toHaveClass('is-visible');
+  expect(heading).toHaveClass('is-visible');
   fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
   reveal(false, 0);
-  expect(section).not.toHaveClass('is-visible');
+  expect(heading).not.toHaveClass('is-visible');
   reveal(true, .2);
-  expect(section).toHaveClass('is-visible');
+  expect(heading).toHaveClass('is-visible');
   expect(section.querySelector('canvas')).toBe(canvas);
   expect(screen.getByRole('link', { name: 'Explore project' })).toHaveAttribute('href', '/projects/shahm-law');
 });

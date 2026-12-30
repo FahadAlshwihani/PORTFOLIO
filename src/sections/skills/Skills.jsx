@@ -25,11 +25,13 @@ const diagrams = {
 export default function Skills() {
   const { t } = useTranslation();
   const miniatureHost = useRef(null);
-  return <Reveal as="section" preset="section" threshold={0.08} resetOnExit className="skills-section reveal--lightweight" aria-labelledby="capabilities-title">
+  return <section className="skills-section" aria-labelledby="capabilities-title">
     <div className="skills-container">
+      <Reveal chapter><header className="reveal-content">
       <p className="skills-eyebrow"><bdi dir="ltr">$ ls capabilities/</bdi></p>
       <h2 id="capabilities-title" className="skills-title"><ArabicDisplay>{t('capabilities.title')}</ArabicDisplay></h2>
-      <div ref={miniatureHost} className="expertise-miniatures">
+      </header></Reveal>
+      <Reveal chapter className="expertise-reveal"><div ref={miniatureHost} className="expertise-miniatures reveal-content">
       <ol className="capability-list">
         {evidence.map(([id, stack, slug, name], index) => <li key={id} className="dark-glass">
           <span className="capability-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
@@ -47,7 +49,7 @@ export default function Skills() {
         </li>)}
       </ol>
       <ExpertiseSurface host={miniatureHost} />
-      </div>
+      </div></Reveal>
     </div>
-  </Reveal>;
+  </section>;
 }
