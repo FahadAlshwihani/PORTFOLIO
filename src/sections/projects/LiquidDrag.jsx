@@ -8,7 +8,6 @@ import { swipeDirection, wrapProjectIndex } from './projectNavigation';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const interactive = 'a,button,input,select,textarea,[contenteditable]';
-const titleFactor = (title) => Math.max(.53, Math.min(1, 13 / Math.max(1, Array.from(title).length)));
 
 function idle(callback) {
   if (window.requestIdleCallback) {
@@ -74,10 +73,10 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       const titleBounds = title.getBoundingClientRect();
       const artBounds = stage.getBoundingClientRect();
       const next = { width, height, dir, font: titleStyle.fontFamily,
-        fontSize: Math.round(parseFloat(titleStyle.fontSize) / titleFactor(latest.current.slides[latest.current.index].title) * 100) / 100,
+        fontSize: parseFloat(titleStyle.fontSize), lineHeight: parseFloat(titleStyle.lineHeight),
         titleWidth: titleBounds.width,
         titleHeight: titleBounds.height,
-        titleY: titleBounds.top - bounds.top + titleBounds.height / 2,
+        titleY: titleBounds.top - bounds.top,
         imageY: artBounds.top - bounds.top + artBounds.height / 2,
         artWidth: artBounds.width, artHeight: artBounds.height,
         pixelsWide: Math.max(1, Math.floor(width * dpr)), pixelsHigh: Math.max(1, Math.floor(height * dpr)) };
@@ -169,9 +168,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
           if (surface.width !== metrics.pixelsWide) surface.width = metrics.pixelsWide;
           if (surface.height !== metrics.pixelsHigh) surface.height = metrics.pixelsHigh;
           try {
-            renderer.prepare(nextTexture, images.get(nextTexture.id).image, {
-              ...metrics, fontSize: metrics.fontSize * titleFactor(nextTexture.title),
-            }, keyFor(nextTexture));
+            renderer.prepare(nextTexture, images.get(nextTexture.id).image, metrics, keyFor(nextTexture));
             prepare();
           } catch {
             renderer.dispose();
@@ -386,7 +383,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
   return (
     <div ref={host} className="liquid-showcase" dir={dir} role="region" aria-label={label} tabIndex={0}
       style={{ '--slide-atmosphere': atmosphereBackground(slide.background), '--slide-ink': slide.color,
-        '--slide-key': slide.background, '--art-scale': slide.scale }}
+        '--slide-key': slide.background }}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest(interactive)) return;
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -395,10 +392,9 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       }}>
       {children((step) => controls.current?.go(step),
         <div className="showcase-title-stack">
-          <h3 className="liquid-project-title" dir="auto" style={{ '--title-factor': titleFactor(slide.title) }}>{slide.title}</h3>
+          <h3 className="liquid-project-title" dir="auto">{slide.title}</h3>
           {slides.map(({ id, title }) => (
-            <span key={id} className="liquid-project-title showcase-title-sizer" dir="auto" aria-hidden="true"
-              style={{ '--title-factor': titleFactor(title) }}>{title}</span>
+            <span key={id} className="liquid-project-title showcase-title-sizer" dir="auto" aria-hidden="true">{title}</span>
           ))}
         </div>,
         <div className="showcase-art-frame">

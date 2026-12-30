@@ -101,7 +101,7 @@ export function createLiquidRenderer(canvas) {
     retain(ids) { for (const id of cache.keys()) if (!ids.includes(id)) remove(id); },
     prepare(slide, image, metrics, key) {
       if (cache.has(slide.id)) remove(slide.id);
-      const { width, height, font, fontSize, titleY, titleWidth, titleHeight, imageY, artWidth, artHeight, dir } = metrics;
+      const { width, height, font, fontSize, titleY, titleWidth, imageY, artWidth, artHeight, dir } = metrics;
       buffer.width = canvas.width;
       buffer.height = canvas.height;
       ctx.scale(buffer.width / width, buffer.height / height);
@@ -111,23 +111,17 @@ export function createLiquidRenderer(canvas) {
       ctx.direction = dir;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      let lines = [slide.title];
-      const lineHeight = fontSize * 1.08;
-      if (lineHeight * 2 <= titleHeight && ctx.measureText(slide.title).width > titleWidth) {
-        const words = slide.title.split(' ');
-        let best = Infinity;
-        for (let i = 1; i < words.length; i++) {
-          const candidate = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
-          const longest = Math.max(...candidate.map(line => ctx.measureText(line).width));
-          if (longest < best) {
-            best = longest;
-            lines = candidate;
-          }
-        }
+      const lineHeight = metrics.lineHeight || fontSize * 1.16;
+      const lines = [''];
+      for (const word of slide.title.split(/\s+/)) {
+        const index = lines.length - 1;
+        const joined = lines[index] ? `${lines[index]} ${word}` : word;
+        if (lines[index] && ctx.measureText(joined).width > titleWidth) lines.push(word);
+        else lines[index] = joined;
       }
       lines.forEach((line, i) => ctx.fillText(line, width / 2,
-        titleY + (i - (lines.length - 1) / 2) * lineHeight, titleWidth));
-      const ratio = Math.min(artWidth / image.width, artHeight / image.height) * slide.scale;
+        titleY + (i + .5) * lineHeight, titleWidth));
+      const ratio = Math.min(artWidth / image.width, artHeight / image.height);
       const w = image.width * ratio, h = image.height * ratio;
       ctx.drawImage(image, (width - w) / 2, imageY - h / 2, w, h);
       const texture = gl.createTexture();

@@ -453,19 +453,17 @@ a.project-case-link:focus-visible {
 .showcase-heading { text-align: center; }
 .showcase-heading h2 { margin: 0; color: #ece7f4; font: 600 .8rem/1.4 var(--font-heading); }
 .showcase-heading-divider { color: var(--slide-ink); padding-inline: .3rem; }
+.showcase-title-stack { display: grid; min-block-size: clamp(3.7rem, 10svh, 7rem); }
+.showcase-title-stack > * { grid-area: 1 / 1; }
 .liquid-project-title {
-  display: grid;
-  place-items: center;
   min-inline-size: 0;
-  block-size: clamp(3.7rem, 13svh, 8rem);
   margin: 0;
   color: var(--slide-ink);
   text-align: center;
-  font: 700 calc(clamp(2.45rem, min(10vw, 11svh), 7rem) * var(--title-factor))/1.08 var(--font-display);
+  font: 700 clamp(2.45rem, min(6.1vw, 8svh), 5.75rem)/1.16 var(--font-display);
   overflow-wrap: anywhere;
-  text-wrap: balance;
 }
-.showcase-title-sizer { display: none; }
+.showcase-title-sizer { visibility: hidden; }
 .showcase-stage {
   position: relative;
   display: grid;
@@ -486,15 +484,15 @@ a.project-case-link:focus-visible {
   inset: 50% auto auto 50%;
   translate: -50% -50%;
   display: block;
-  width: calc(100% * var(--art-scale));
-  height: calc(100% * var(--art-scale));
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   pointer-events: none;
 }
 .liquid-showcase-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 .showcase-heading, .showcase-bottom, .showcase-footer, .showcase-arrow { position: relative; z-index: 2; }
 .showcase-bottom { display: grid; justify-items: center; gap: .65rem; text-align: center; }
-.showcase-summary-stack { display: grid; }
+.showcase-summary-stack { display: grid; align-items: start; }
 .showcase-summary-stack > * { grid-area: 1 / 1; }
 .showcase-summary-stack > [aria-hidden="true"] { visibility: hidden; }
 .showcase-summary {
@@ -584,12 +582,7 @@ a.project-case-link:focus-visible {
   }
   .showcase-title-stack { display: grid; min-block-size: 2.75rem; min-block-size: clamp(2.75rem, 7svh, 4.25rem); }
   .showcase-title-stack > * { grid-area: 1 / 1; }
-  .liquid-project-title {
-    block-size: auto;
-    font-size: calc(clamp(2.25rem, 10vw, 4.25rem) * var(--title-factor));
-  }
-  /* Preserve a single artwork position across localized and multi-line titles. */
-  .showcase-title-sizer { display: grid; visibility: hidden; }
+  .liquid-project-title { font-size: clamp(1.85rem, 7vw, 3.45rem); }
   .showcase-stage { grid-template-columns: minmax(0, 1fr); gap: .55rem; gap: clamp(.55rem, 1.6svh, 1rem); }
   .showcase-art-frame { width: min(100%, 34rem); height: auto; aspect-ratio: 1144 / 769; }
   .showcase-controls {

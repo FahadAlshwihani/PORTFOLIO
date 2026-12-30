@@ -91,6 +91,8 @@ test('uses one navigation pair and keeps sizing titles out of the accessibility 
   expect(controls.children[2]).toBe(screen.getByRole('button', { name: 'Next project' }));
   expect(container.querySelectorAll('.showcase-title-sizer[aria-hidden="true"]')).toHaveLength(catalog.length);
   expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+  expect(container.querySelectorAll('.showcase-title-sizer')).toHaveLength(catalog.length);
+  expect(container.querySelector('.liquid-showcase').style.getPropertyValue('--art-scale')).toBe('');
 });
 
 test('the heading reveal reverses without animating or remounting the carousel', () => {
