@@ -5,7 +5,7 @@ const { mkdtemp, readFile, mkdir, writeFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-const origin = 'http://localhost:3000';
+const origin = process.env.FYAA_REVIEW_ORIGIN || 'http://localhost:3000';
 let navigation = 0;
 
 async function connect(browser, port) {
@@ -69,6 +69,31 @@ async function main() {
     await send('Page.enable');
     await send('Runtime.enable');
     await view(1440, 1040);
+    if (mode === 'release') {
+      await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+      await go('/');
+      for (const lang of ['en','ar']) {
+        await js(`localStorage.setItem('language','${lang}')`);
+        await go('/');
+        await wait(`document.documentElement.lang==='${lang}' && document.documentElement.dir==='${lang==='ar'?'rtl':'ltr'}' && !!document.querySelector('.lang-switch')`);
+        await js('document.querySelector(".lang-switch").click()');
+        await wait(`document.documentElement.lang!=='${lang}'`);
+        await js(`localStorage.setItem('language','${lang}')`);
+        for (const slug of ['aarc','shahm-law','kneeguide','tripsplit','dorina-pro','student-results','terhal','oqol','codeduo','social']) {
+          await go('/projects/'+slug);
+          await wait(`!!document.querySelector('.project-case-title') && document.documentElement.lang==='${lang}' && document.querySelector('link[rel=canonical]').href==='https://fyaa.io/projects/${slug}'`);
+        }
+      }
+      await go('/projects?project=aarc');
+      await wait(`location.pathname==='/projects/aarc'`);
+      for(const path of ['/__expertise','/__avatar','/missing-release-check']) {
+        await go(path);
+        await wait(`document.querySelector('meta[name=robots]').content.startsWith('noindex') && !document.querySelector('.diorama-lab')`);
+      }
+      if (client.events.length) throw Error(client.events.join('\n'));
+      console.log('Production Chromium: all ten project routes in both locales, language toggle, legacy alias, and three not-found routes.');
+      return;
+    }
     if (mode === 'projects') {
       await captureProjects({ send, js, wait, go, view, shot, out, events: client.events });
       return;
