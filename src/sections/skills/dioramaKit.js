@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, CatmullRomCurve3, CylinderGeometry, Group, InstancedMesh,
+  Box3, BoxGeometry, CatmullRomCurve3, CurvePath, CylinderGeometry, Group, InstancedMesh, LineCurve3,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, TubeGeometry, Vector3,
 } from 'three';
 
@@ -38,6 +38,7 @@ export function createExpertiseAssets() {
     glass: new MeshStandardMaterial({ color: 0x969fc3, roughness: .21, metalness: .22, opacity: .15, transparent: true, depthWrite: false }),
     pixel: new MeshBasicMaterial({ color: 0xb8a5db }), dim: new MeshBasicMaterial({ color: 0x6e668f }),
     white: new MeshBasicMaterial({ color: 0xe6d7ff }), green: new MeshBasicMaterial({ color: 0x9ad8a2 }),
+    contact: new MeshBasicMaterial({ color: 0x101116, opacity: .30, transparent: true, depthWrite: false }),
   });
   return { geometries, materials, dispose() {
     Object.values(geometries).forEach(g => g.dispose());
@@ -82,23 +83,43 @@ export function makeKit(root, { geometries, materials }) {
     disposable.push(geometry);
     return curve;
   };
-  function packet(curve, color = 'white', parent = root) {
+  function packet(curve, color = 'white', parent = root, token = false) {
     const mesh = lamp(parent, color, 0, 0, 0, .085), target = new Vector3();
-    mesh.scale.set(.065, .065, .145);
+    mesh.scale.set(...(token ? [.20,.068,.24] : [.065,.065,.145]));
     curve.getLengths();
     return (p, visible = true) => {
       mesh.visible = visible;
       if (!visible) return;
-      curve.getPointAt(p, mesh.position);
-      curve.getTangentAt(p, target).add(mesh.position);
-      mesh.lookAt(parent.localToWorld(target));
+      // CurvePath may return a new point; its segment curves do not accept the output argument.
+      const point = token ? curve.getPoint(p) : curve.getPointAt(p, mesh.position);
+      if (point !== mesh.position) mesh.position.copy(point);
+      const tangent = token ? curve.getTangent(p, target) : curve.getTangentAt(p, target);
+      if (token) mesh.rotation.y = Math.atan2(tangent.x,tangent.z);
+      else mesh.lookAt(parent.localToWorld(target.copy(tangent).add(mesh.position)));
     };
+  }
+  // An inset channel with metal lips and an indexed token, on the same
+  // coordinates: the work item can never cut across the machine housings.
+  function track(parent, points, rim = 'rail') {
+    const path = new CurvePath();
+    for (let i=1; i<points.length; i++) {
+      const [x,z] = points[i-1], [u,v] = points[i];
+      const length = Math.hypot(u-x,v-z);
+      const node = group(parent,(x+u)/2,-.61,(z+v)/2);
+      node.rotation.y = Math.atan2(u-x,v-z);
+      part(node,'black',0,0,0,.28,.075,length+.09);
+      for (const side of [-1,1]) part(node,rim,side*.152,.046,0,.038,.042,length+.09);
+      for (let j=.12; j<length; j+=.17) part(node,'graphite',0,.05,j-length/2,.20,.018,.026);
+      path.add(new LineCurve3(new Vector3(x,-.495,z),new Vector3(u,-.495,v)));
+    }
+    return path;
   }
   // A miniature chassis is more legible with feet, a gasket seam and a lip.
   function plinth(p, x, y, z, w, d) {
     bevel(p, 'graphite', x, y, z, w, .17, d);
     bevel(p, 'chamfer', x, y + .10, z, w - .06, .07, d - .06);
     for (const u of [-1, 1]) for (const v of [-1, 1]) bevel(p, 'black', x + u * (w / 2 - .17), y - .12, z + v * (d / 2 - .14), .21, .09, .19);
+    part(p,'contact',x,y-.138,z,w*.91,.012,d*.88);
   }
   function finish() {
     const assemblies = new Map(), relative = new Matrix4(), chain = new Matrix4();
@@ -125,7 +146,7 @@ export function makeKit(root, { geometries, materials }) {
     }
     batches.clear();
   }
-  return { group, part, bevel, cylinder, screw, lamp, cable, packet, plinth, finish,
+  return { group, part, bevel, cylinder, screw, lamp, cable, packet, track, plinth, finish,
     moving: (...parts) => parts.forEach(p => moving.add(p)), dispose: () => disposable.forEach(r => r.dispose()) };
 }
 
@@ -137,8 +158,8 @@ const corner = new Vector3(), instance = new Matrix4(), world = new Matrix4();
 // pixels. Extra conservative margin covers sampling gaps and status packets.
 export function framingEnvelope(root, camera, pose) {
   const depths = [];
-  for (const open of [0, .25, .5, .75, 1]) {
-    pose(open, 0, 0, 0);
+  for (const open of [0, .25, .5, .75, 1]) for (const time of [0, 2.8, 7.7]) {
+    pose(open, 0, 0, time);
     root.rotation.set(0, 0, 0);
     root.updateMatrixWorld(true);
     const points = [];

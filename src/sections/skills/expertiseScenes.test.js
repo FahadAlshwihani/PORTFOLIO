@@ -15,7 +15,7 @@ test.each(ids)('%s stays inside both card scissor aspects across mechanical and 
       projection.multiplyMatrices(model.camera.projectionMatrix, model.camera.matrixWorldInverse);
       // Intentionally use different rotation/travel samples than the envelope.
       for (const [x, y] of [[-1,-1], [-.83,.74], [-1,1], [.69,.87], [1,-1], [1,1], [0,0]]) {
-        for (const travel of [0,.12,.36,.62,.87,1]) for (const time of [.85,3.42,6.15]) {
+        for (const travel of [0,.12,.36,.62,.87,1]) for (const time of [.85,2.55,3.42,6.15,7.45,8.92]) {
           model.update(time, travel, x, y);
           model.scene.updateMatrixWorld(true);
           model.scene.traverseVisible(object => {

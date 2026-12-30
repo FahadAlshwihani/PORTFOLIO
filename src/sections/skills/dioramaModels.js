@@ -27,6 +27,9 @@ export function webModel(root, kit) {
   bevel(browser, 'aluminum', 0, 0, 0, 3.45, 2.12, .23);
   bevel(browser, 'graphite', 0, 0, .088, 3.39, 2.05, .14);
   bevel(browser, 'screen', 0, -.04, .160, 3.24, 1.84, .055);
+  // Recessed surround and two edge reflections emphasize the display stack.
+  part(browser,'black',0,-.943,.19,3.13,.028,.024);
+  part(browser,'rail',0,.927,.195,3.02,.015,.021);
   bevel(browser, 'tile', 0, .76, .193, 3.15, .22, .029);
   for (let i = 0; i < 3; i++) bevel(browser, i === 0 ? 'lavender' : 'rail', -1.41 + i * .13, .76, .224, .062, .062, .028);
   bevel(browser, 'black', .16, .76, .22, 1.45, .105, .035);
@@ -52,6 +55,7 @@ export function webModel(root, kit) {
   for (let i = 0; i < 3; i++) part(overlay, 'pixel', .36, .225 - i * .19, .176, .49 - i * .08, .036, .014);
   const drawChart = lamp(overlay, 'green', -.35, .02, .166, .081);
   bevel(overlay, 'lavender', .37, -.27, .145, .43, .135, .038);
+  part(overlay,'rail',-.37,-.31,.166,.22,.025,.020);
 
   const pane = group(root, .57, .30, .247);
   bevel(pane, 'chamfer', 0, 0, 0, 1.30, .65, .045);
@@ -100,6 +104,7 @@ export function backendModel(root, kit) {
   }
   bevel(compute, 'chamfer', 0, .16, 0, 1.06, .19, 1.02);
   for (let i = 0; i < 9; i++) bevel(compute, 'aluminum', -.43 + i * .108, .333, -.12, .047, .24, .76);
+  for (const side of [-1,1]) part(compute,'rail',side*.43,.46,-.12,.042,.023,.71);
   const cLed = lamp(compute, 'green', .42, .249, .427, .078);
   const db = group(root, 1.4, -.70, -.26);
   cylinder(db, 'rail', 0, .075, 0, 1.45, .17, 1.45, 'cap');
@@ -110,6 +115,7 @@ export function backendModel(root, kit) {
     cylinder(db, 'graphite', 0, y, 0, 1.34, .24);
     cylinder(db, 'rail', 0, y + .12, 0, 1.36, .08, 1.36, 'cap');
     cylinder(db, 'trace', 0, y - .135, 0, 1.19, .065);
+    cylinder(db, 'aluminum', 0, y - .09, 0, 1.344, .016);
     bevel(db, 'black', .23, y, .635, .24, .10, .060);
     disks.push(lamp(db, i === 3 ? 'green' : 'white', .238, y, .678, .068));
     screw(db, -.22, y, .65);
@@ -171,10 +177,13 @@ export function deploymentModel(root, kit) {
   }
   const drawer = servers[1];
   bevel(drawer, 'board', 0, .18, .045, 1.46, .056, 1.19);
+  const fans = [];
   for (const x of [-.42, .07, .52]) {
     cylinder(drawer, 'black', x, .226, .23, .36, .079);
     cylinder(drawer, 'rail', x, .273, .23, .11, .023, .11, 'pin');
     const fan = group(drawer, x, .274, .23);
+    fans.push(fan);
+    moving(fan);
     for (let i = 0; i < 5; i++) {
       const blade = group(fan);
       blade.rotation.y = i * Math.PI * 2 / 5;
@@ -206,6 +215,7 @@ export function deploymentModel(root, kit) {
     // Reversing the same travel retracts the drawer before the door shuts.
     door.rotation.y = -1.52 * smooth(0, .65, open);
     drawer.position.z = .66 * smooth(.62, 1, open);
+    fans.forEach((fan,i) => { fan.rotation.y = time * (3.6+i*.14) * smooth(.62,.95,open); });
     leds.forEach((led, i) => { led.visible = open < .08 || (cycle + i * .2) % 1 < .70; });
     run(out, cycle, .04, .54, open > .10);
     run(sync, cycle, .49, .92, open > .10);
@@ -213,69 +223,66 @@ export function deploymentModel(root, kit) {
 }
 
 export function businessModel(root, kit) {
-  const { group, part, bevel, cylinder, plinth, cable, packet, lamp, moving } = kit;
+  const { group, part, bevel, cylinder, plinth, track, packet, lamp, moving } = kit;
   plinth(root, 0, -.85, 0, 5.22, 2.65);
   bevel(root, 'board', 0, -.715, 0, 5.06, .097, 2.47);
   for (const x of [-2.34, 2.34]) for (const z of [-1.09, 1.09]) cylinder(root, 'aluminum', x, -.643, z, .093, .04, .093, 'pin');
 
-  const intake = group(root, -1.9, -.37, .38);
-  bevel(intake, 'graphite', 0, 0, 0, .94, .64, .88);
-  bevel(intake, 'rail', 0, .32, 0, .94, .107, .89);
-  bevel(intake, 'black', 0, .374, -.130, .60, .037, .34);
-  for (let i = 0; i < 5; i++) part(intake, i === 3 ? 'pixel' : 'dim', -.194 + i * .099, .395, -.13, .051, .016, .164);
-  bevel(intake, 'black', 0, .028, .447, .75, .26, .056);
-  for (const x of [-.261, .261]) bevel(intake, 'aluminum', x, .02, .47, .055, .29, .058);
-  part(intake, 'pixel', 0, .027, .486, .41, .065, .036);
-  const start = lamp(intake, 'white', .23, .405, .18, .08);
-  const stages = [];
-  for (const [x, z] of [[-1.03, -.43], [-.31, -.16]]) {
-    const unit = group(root, x, -.39, z);
-    bevel(unit, 'chamfer', 0, 0, 0, .66, .58, .68);
-    bevel(unit, 'black', 0, .13, .333, .51, .133, .060);
-    for (let i = 0; i < 4; i++) bevel(unit, 'aluminum', -.21 + i * .141, .307, -.026, .052, .15, .48);
-    stages.push(lamp(unit, 'green', .15, .136, .374, .068));
+  const intake = group(root, -1.92, -.64, .25);
+  for (const side of [-1,1]) {
+    bevel(intake,'graphite',0,.25,side*.24,.63,.52,.13);
+    bevel(intake,'rail',0,.48,side*.24,.65,.065,.17);
   }
-  const junction = group(root, .55, -.365, .30);
-  cylinder(junction, 'chamfer', 0, -.03, 0, 1.04, .59, 1.04, 'pin');
-  cylinder(junction, 'rail', 0, .279, 0, .92, .100, .92, 'cap');
-  cylinder(junction, 'black', 0, .331, 0, .68, .048);
-  const selector = group(junction, 0, .365, 0);
-  bevel(selector, 'lavender', 0, 0, .067, .145, .079, .43);
-  bevel(selector, 'aluminum', 0, 0, .29, .205, .092, .14);
+  bevel(intake,'chamfer',0,.52,0,.50,.17,.62);
+  part(intake,'black',0,.618,0,.35,.025,.39);
+  for(let i=0;i<3;i++) part(intake,'pixel',-.095+i*.095,.636,0,.045,.014,.13);
+  const start = lamp(intake, 'white', .19, .61, .19, .08);
+  const stages = [];
+  for (const [x, height] of [[-1.11,.59], [-.41,.45]]) {
+    const unit = group(root, x, -.64, .25);
+    for (const side of [-1,1]) bevel(unit,'graphite',0,height/2,side*.27,.56,height,.18);
+    bevel(unit, 'chamfer', 0, height, 0, .61, .13, .72);
+    bevel(unit, 'glass', 0, height+.06, 0, .49, .065, .55);
+    for (let i = 0; i < 4; i++) bevel(unit, 'aluminum', -.18 + i * .12, height+.115, -.15, .033, .07, .27);
+    stages.push(lamp(unit, 'green', .13, height-.05, .37, .07));
+  }
+  const junction = group(root, .56, -.60, .25);
+  cylinder(junction,'chamfer',0,0,0,.94,.12,.94,'pin');
+  cylinder(junction,'rail',0,.075,0,.79,.06,.79,'cap');
+  const selector = group(junction, 0, .125, 0);
+  bevel(selector,'black',0,0,0,.27,.042,.75);
+  for (const side of [-1,1]) part(selector,'lavender',side*.145,.025,0,.032,.037,.75);
   moving(selector);
 
   const terminals = [], paths = [];
-  const process = packet(cable(root, [[-2.33, -.63, .98], [-1.91, -.64, .98], [-1.41, -.644, .63], [-1.23, -.645, -.42], [-.95, -.644, -.72], [-.31, -.641, -.63], [-.02, -.65, -.34], [.48, -.63, -.19]], 'copper', .028));
+  const process = packet(track(root,[[-2.43,.25],[.16,.25]],'copper'),'white',root,true);
+  const shuttle = lamp(selector,'white',0,.07,0,.19);
+  shuttle.scale.set(.18,.055,.24);
   for (const side of [-1, 1]) {
-    const z = side * .66;
-    const out = group(root, 1.72, -.417, z);
-    bevel(out, 'graphite', 0, 0, 0, 1.2, .51, .75);
-    bevel(out, side === 1 ? 'trace' : 'rail', 0, .251, 0, 1.2, .080, .75);
-    bevel(out, 'black', .03, .301, .001, .81, .065, .505);
-    bevel(out, 'glass', .03, .341, .001, .811, .027, .507);
-    for (const x of [-.4, .4]) part(out, 'dim', x, .39, .14, .077, .028, .078);
-    const tick = group(out, 0, .358, 0);
+    const z = side === 1 ? .89 : -.45;
+    const out = group(root, 1.92, -.60, z);
+    bevel(out,'graphite',.05,.04,0,1.10,.18,.52);
+    for (const rail of [-1,1]) part(out,side===1?'trace':'rail',.05,.17,rail*.24,1.10,.11,.069);
+    bevel(out,'chamfer',.53,.23,0,.16,.47,.55);
+    const tick = group(out, .37, .18, 0);
     // Check glyph aligned to the sloped top view, not a UI label.
     for (const [x, dz] of [[-.14, .007], [-.08, .071], [-.02, .135], [.04, .075], [.10, .015], [.16, -.045], [.22, -.105]]) {
       part(tick, 'green', x, 0, dz, .083, .041, .087);
     }
     terminals.push(tick);
     moving(tick);
-    paths.push(packet(cable(root, [[.80, -.63, .32], [1.14, -.64, side * .41], [1.09, -.643, z + side * .37], [1.70, -.644, z + side * .42], [1.88, -.56, z + side * .39]], side === 1 ? 'trace' : 'rail', .028), 'green'));
-  }
-  for (let i = 0; i < 5; i++) {
-    const x = -.96 + i * .095;
-    part(root, 'trace', x, -.658, .59, .035, .024, .56);
-    part(root, i % 2 ? 'rail' : 'copper', x, -.642, .87, .061, .036, .061);
+    paths.push(packet(track(root,[[.87,.25+side*.22],[1.43,z],[2.24,z]],side===1?'trace':'rail'),'green',root,true));
   }
   return (open, time) => {
     const t = (time / 4.9) % 1, on = open > .055;
     const lane = Math.floor(time / 4.9) % 2;
     start.visible = !on || t < .17;
     stages.forEach((led, i) => { led.visible = !on || (t > .20 + i * .12 && t < .46 + i * .12); });
-    selector.rotation.y = open * pulse(.35, .62, .9, 1, t) * (lane === 0 ? 1.60 : -.68);
-    run(process, t, .02, .55, on);
-    paths.forEach((path, i) => run(path, t, .56, .81, on && lane === i));
+    selector.rotation.y = Math.PI/2 + pulse(.45,.57,.84,.96,t) * (lane === 0 ? .64 : -.64) * (on ? 1 : 0);
+    run(process, t, .02, .43, on);
+    shuttle.visible = on && t >= .43 && t <= .61;
+    shuttle.position.z = -.38 + .76 * smooth(.43,.61,t);
+    paths.forEach((path, i) => run(path, t, .61, .84, on && lane === i));
     terminals.forEach((tick, i) => { tick.visible = on ? lane === i && t > .79 && t < .98 : i === 1; });
   };
 }

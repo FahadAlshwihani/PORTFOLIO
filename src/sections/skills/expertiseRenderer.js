@@ -121,6 +121,8 @@ export function mountExpertise(host, surface, lab) {
       surface.dataset.frames = String(++rendered);
       surface.dataset.drawCalls = String(renderer.info.render.calls);
       surface.dataset.triangles = String(renderer.info.render.triangles);
+      surface.dataset.geometries = String(renderer.info.memory.geometries);
+      surface.dataset.textures = String(renderer.info.memory.textures);
       surface.dataset.buffer = `${surface.width}×${surface.height}`;
       surface.dataset.frameInterval = dt.toFixed(4);
       surface.dataset.submitMs = (performance.now() - submitStart).toFixed(2);
