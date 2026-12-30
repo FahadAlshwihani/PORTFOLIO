@@ -215,3 +215,5 @@ Phase 12.3 retains the rigid 2.5D head and polishes rim/jaw coordination, expres
 Phase 12.3.2 replaces the detached lip patch with [registered original lower-face textures](phase-twelve-living-avatar.md#phase-1232--original-mouth-fidelity). The avatar behavior, header, and Phase 11.1 dioramas are unchanged. Owner visual review and all production release gates remain open.
 
 Phase 13 shares the Experience foreground motion across editorial content and refines the existing diorama presentation. See [the motion and Expertise report](phase-thirteen-motion.md) for the reference audit, exclusions, and visual checks.
+
+Phase 14 normalizes the project display, brings its full canvas and controls into the Experience reveal, and polishes the existing exhibits. See [the Phase 14 report](phase-fourteen-visual-review.md) for the presentation measurements, Muse matrix and remaining acceptance gates.

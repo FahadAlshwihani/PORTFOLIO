@@ -6,6 +6,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const origin = 'http://localhost:3000';
+let navigation = 0;
 
 async function connect(browser, port) {
   for (let i = 0; i < 100 && browser.exitCode === null; i++) {
@@ -55,7 +56,7 @@ async function main() {
       for (let i = 0; i < 90; i++) { if (await js(expression)) return; await delay(150); }
       throw Error(`Timed out: ${expression}\n${await js('document.body.innerText.slice(0,650)')}\n${client.events.join('\n')}`);
     };
-    const go = async path => { await send('Page.navigate', { url: origin + path }); await delay(900); };
+    const go = async path => { const [pathname, hash] = path.split('#'); await send('Page.navigate', { url: origin + pathname + `${pathname.includes('?') ? '&' : '?'}_review=${++navigation}` + (hash ? '#'+hash : '') }); await delay(900); };
     const view = async (width, height, mobile = false) => {
       await send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: mobile ? 2 : 1 });
       await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
@@ -68,6 +69,18 @@ async function main() {
     await send('Page.enable');
     await send('Runtime.enable');
     await view(1440, 1040);
+    if (mode === 'projects') {
+      await captureProjects({ send, js, wait, go, view, shot, out, events: client.events });
+      return;
+    }
+    if (mode === 'project-motion') {
+      await recordProjects({ send, js, wait, go, view, shot, out, events: client.events });
+      return;
+    }
+    if (mode === 'project-touch') {
+      await checkProjectTouch({send, js, wait, go, view, shot});
+      return;
+    }
     if (mode === 'before') {
       await go('/');
       await wait('!!document.querySelector(".skills-section")');
@@ -90,6 +103,110 @@ async function main() {
     if (chrome.exitCode === null) chrome.kill();
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+}
+
+async function captureProjects({send,js,wait,go,view,shot,out,events}) {
+  const items = ['aarc','shahm-law','kneeguide','tripsplit','dorina-pro','student-results','terhal','oqol','codeduo','social'];
+  const selectors = ['.liquid-project-title:not(.showcase-title-sizer)', '.showcase-summary:not([aria-hidden])', '#showcase-explore', '.showcase-arrow--previous', '.showcase-arrow--next', '.showcase-art-frame', '.liquid-artwork', '.liquid-showcase'];
+  const measure = `(()=>{const result={};for(const s of ${JSON.stringify(selectors)}){const el=document.querySelector(s),r=el.getBoundingClientRect();result[s]=[r.x,r.y+scrollY,r.width,r.height].map(n=>+n.toFixed(2));}const title=document.createRange();title.selectNodeContents(document.querySelector(${JSON.stringify(selectors[0])}));result.titleTextY=+(title.getBoundingClientRect().top+scrollY).toFixed(2);result.height=document.documentElement.scrollHeight;result.overflow=document.documentElement.scrollWidth>innerWidth;return result})()`;
+  const rows = [];
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await go('/');
+  for (const lang of ['en','ar']) for (const [w,h] of [[1440,1000],[390,844],[320,568],[375,667],[430,932],[768,1024],[1024,768],[1920,1080]]) {
+    await view(w,h,w<500);
+    await js(`localStorage.setItem('language','${lang}'); sessionStorage.setItem('portfolio.project-selection','aarc')`);
+    await go('/#projects');
+    await wait(`document.documentElement.lang==='${lang}'&&!!document.querySelector('.showcase-arrow--next')`);
+    await js(`document.fonts.ready.then(()=>document.querySelector('.projects-section').scrollIntoView({behavior:'instant',block:'start'}))`);
+    for (const slug of items) {
+      await wait(`document.querySelector('#showcase-explore').getAttribute('href')==='/projects/${slug}' && document.querySelector('.liquid-artwork')?.naturalWidth>0`);
+      const metric = await js(measure);
+      if(metric.overflow) throw Error(`Overflow: ${lang} ${w} ${slug}`);
+      rows.push({lang,w,h,slug,...metric});
+      if(w===1440||w===390) {
+        await js(`document.querySelector('.projects-section').scrollIntoView({behavior:'instant',block:'start'})`);
+        await shot(`${lang}-${w}-${slug}`);
+      }
+      await js(`document.querySelector('.showcase-arrow--next').click()`);
+    }
+  }
+  await writeFile(join(out,'project-layout.json'),JSON.stringify(rows,null,2));
+  console.log('Measured project states:',rows.length,'browser exceptions:',events);
+}
+
+async function recordProjects({send,js,wait,go,view,shot,out,events}) {
+  const stage = '.liquid-showcase';
+  const next = '.showcase-arrow--next', prev = '.showcase-arrow--previous';
+  const counter = 'document.querySelector(".showcase-count").textContent.trim()';
+  const advance = selector => js(`document.querySelector('${selector}').click()`);
+  const canvas = 'document.querySelector(".liquid-showcase-canvas")';
+  const visible = `!${canvas}.hidden`;
+  let number = 0, active = 0;
+  const capture = async (name) => {
+    active += +(await js(visible));
+    await shot(`${name}-${String(number++).padStart(3,'0')}`);
+  };
+  await view(1024,760);
+  await go('/#projects');
+  await wait(`!!document.querySelector('.projects-section.is-visible')`);
+  await js('document.fonts.ready.then(()=>true)');
+  await delay(700);
+  for(let i=1;i<=10;i++){
+    await advance(next);
+    for(let f=0;f<4;f++){await delay(75);await capture('project-cycle');}
+    await wait(`${counter}.startsWith('${String(i%10+1).padStart(2,'0')}') && !(${visible})`);
+    await capture('project-cycle');
+  }
+  number=0;
+  await js(`(()=>{const n=document.querySelector('${next}');n.click();n.click();n.click();})()`);
+  for(let i=0;i<12;i++) {await delay(65);await capture('project-rapid');}
+  await wait(`${counter}.startsWith('04') && !(${visible})`);
+  for(let i=0;i<3;i++) {
+    await advance(prev);
+    for(let f=0;f<5;f++) {await delay(85);await capture('project-rapid');}
+    await wait(`${counter}.startsWith('${String(3-i).padStart(2,'0')}') && !(${visible})`);
+  }
+  console.log('WebGL visible frame samples', active);
+  await js(`document.querySelector('${stage}').focus()`);
+  for(const type of ['rawKeyDown','keyUp']) await send('Input.dispatchKeyEvent',{type,key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+  await wait(`${counter}.startsWith('02')`);
+  await js('document.querySelector("#showcase-explore").click()');
+  await wait(`location.pathname==='/projects/shahm-law'`);
+  await js('history.back()');
+  await wait(`${counter}.startsWith('02')`);
+  await js('history.forward()');
+  await wait(`location.pathname==='/projects/shahm-law'`);
+  await go('/#projects');
+  const top=await js(`Math.round(document.querySelector('.projects-section').getBoundingClientRect().top+scrollY)`);
+  number=0;
+  for(const offset of [-1000,-850,-760,-730,-650,-500,-300,-100,0,100,370,650,1000,1300,1000,760,400,100,0]) {
+    await js(`window.scrollTo({top:${top+offset},behavior:'instant'})`);
+    await delay(85);
+    await capture('project-reveal');
+  }
+  await go('/projects/aarc');
+  await wait(`document.querySelector('link[rel="canonical"]').getAttribute('href')==='https://fyaa.io/projects/aarc'`);
+  await go('/phase14-unknown-route');
+  await wait(`document.querySelector('meta[name="robots"]').content.startsWith('noindex')`);
+  console.log('Keyboard, Back/Forward, deep link, unknown route; browser exceptions:',events);
+}
+
+async function checkProjectTouch({send,js,wait,go,view,shot}) {
+  await view(390,844,true);
+  await go('/#projects');
+  const stage='.liquid-showcase', count='document.querySelector(".showcase-count").textContent.trim()';
+  await wait(`!!document.querySelector('.projects-section.is-visible')`);
+  await js(`document.querySelector('${stage}').scrollIntoView({behavior:'instant',block:'start'})`);
+  await delay(1400);
+  const y = await js(`(()=>{const r=document.querySelector('.showcase-art-frame').getBoundingClientRect();return Math.round(r.top+r.height/2);})()`);
+  const old = await js(count);
+  const touch = (type,x) => send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});
+  await touch('touchStart',310);
+  for(const x of [282,255,220,185,151,120,90]) {await touch('touchMove',x);await delay(24);}
+  await touch('touchEnd');
+  await wait(`${count}!==${JSON.stringify(old)}`);
+  await shot('project-touch');
+  console.log('Touch swipe:',old,'→',await js(count));
 }
 
 async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
@@ -126,7 +243,7 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
     const active = await js(stats);
     await delay(450);
     if (active.frames !== (await js(stats)).frames) throw Error('Desktop resting surface did not settle');
-    if (mode === 'phase13' && dir === 'en') {
+    if ((mode === 'phase13' || mode === 'motion') && dir === 'en') {
       const before = await js(stats);
       const center = await js(`(()=>{const r=document.querySelector('[data-miniature="deployment"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
       await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:center[0],y:center[1]});
@@ -267,7 +384,7 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
       await writeFile(join(out, `${id}-motion-times.json`), JSON.stringify(times));
     }
   }
-  if (mode === 'phase13') {
+  if (mode === 'phase13' || mode === 'motion') {
     await view(1024, 720);
     await go('/');
     await wait('!!document.querySelector(".expertise-reveal")');
