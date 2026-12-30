@@ -95,22 +95,24 @@ test('uses one navigation pair and keeps sizing titles out of the accessibility 
   expect(container.querySelector('.liquid-showcase').style.getPropertyValue('--art-scale')).toBe('');
 });
 
-test('the heading reveal reverses without animating or remounting the carousel', () => {
+test('one shared reveal moves the DOM and canvas without remounting the carousel', () => {
   const { container } = render(<Tree />);
   const section = container.querySelector('.projects-section');
   const canvas = section.querySelector('canvas');
-  const heading = section.querySelector('.showcase-heading');
-  expect(canvas.closest('.reveal-content')).toBeNull();
+  const layer = canvas.closest('.reveal-content');
+  expect(layer.parentNode).toBe(section);
+  expect(layer.querySelectorAll('.reveal-content')).toHaveLength(0);
+  expect(layer.querySelector('.showcase-arrow')).not.toBeNull();
   const reveal = (isIntersecting, intersectionRatio) => act(() => {
-    revealTargets.get(heading)([{ target: heading, isIntersecting, intersectionRatio }]);
+    revealTargets.get(section)([{ target: section, isIntersecting, intersectionRatio }]);
   });
   reveal(true, .2);
-  expect(heading).toHaveClass('is-visible');
+  expect(section).toHaveClass('is-visible');
   fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
   reveal(false, 0);
-  expect(heading).not.toHaveClass('is-visible');
+  expect(section).not.toHaveClass('is-visible');
   reveal(true, .2);
-  expect(heading).toHaveClass('is-visible');
+  expect(section).toHaveClass('is-visible');
   expect(section.querySelector('canvas')).toBe(canvas);
   expect(screen.getByRole('link', { name: 'Explore project' })).toHaveAttribute('href', '/projects/shahm-law');
 });
