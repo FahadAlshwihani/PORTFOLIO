@@ -1,3 +1,4 @@
+import observeSize from '../../hooks/observeSize';
 import { REVISION, WebGLRenderer } from 'three';
 import { createExpertiseAssets, createExpertiseScene } from './expertiseScenes';
 import { frameCamera } from './dioramaKit';
@@ -12,6 +13,8 @@ export function mountExpertise(host, surface, lab) {
   } catch {
     return () => {};
   }
+  renderer.debug.onShaderError = () => { throw new Error('Miniature shader unavailable'); };
+  surface.style.visibility = '';
   const assets = createExpertiseAssets();
   if (process.env.NODE_ENV !== 'production') surface.dataset.engine = `three.js r${REVISION}`;
   const cards = Array.from(host.querySelectorAll('[data-miniature]'), slot => ({
@@ -80,6 +83,9 @@ export function mountExpertise(host, surface, lab) {
     dimensionsDirty = false;
   }
   function frame(now) {
+    try { draw(now); } catch { dispose(); }
+  }
+  function draw(now) {
     scheduled = 0;
     if (disposed || !needsFrame()) { last = 0; return; }
     // Budget dynamic drawing to ~30 Hz. Pointer movement is interpolated below.
@@ -139,8 +145,7 @@ export function mountExpertise(host, surface, lab) {
     resized();
   };
   densityChanged();
-  const sizes = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resized) : null;
-  sizes?.observe(host);
+  const sizes = observeSize(resized, host, ...lookup.keys());
   const observer = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(entries => {
     for (const entry of entries) {
       const item = lookup.get(entry.target);
@@ -153,7 +158,6 @@ export function mountExpertise(host, surface, lab) {
     refresh();
   }) : null;
   const stops = cards.map(item => {
-    sizes?.observe(item.slot);
     observer?.observe(item.slot);
     // With no visibility API we keep the SVG rather than animate offscreen.
     const move = event => {
@@ -208,8 +212,11 @@ export function mountExpertise(host, surface, lab) {
   window.visualViewport?.addEventListener('resize', resized, { passive: true });
   compact.addEventListener('change', resized);
   reduced.addEventListener('change', motionChanged);
-  return () => {
+  return dispose;
+  function dispose() {
+    if (disposed) return;
     disposed = true;
+    surface.style.visibility = 'hidden';
     suspend();
     stops.forEach(stop => stop());
     sizes?.disconnect();
@@ -228,5 +235,5 @@ export function mountExpertise(host, surface, lab) {
     assets.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
-  };
+  }
 }

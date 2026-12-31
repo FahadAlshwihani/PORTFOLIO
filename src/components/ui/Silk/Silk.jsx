@@ -1,12 +1,11 @@
-/* eslint-disable react/no-unknown-property */
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import { Color, Mesh, OrthographicCamera, PlaneGeometry, ShaderMaterial, WebGLRenderer } from 'three';
 import './Silk.css';
-import { forwardRef, useRef, useMemo, useLayoutEffect } from 'react';
-import { Color } from 'three';
 import { usePerformanceTier } from '../../../hooks/usePerformanceTier';
 import useInViewport from '../../../hooks/useInViewport';
 import useHasScrolled from '../../../hooks/useHasScrolled';
-import ResumeRender from '../ResumeRender';
+import { registerSharedFrame } from '../../../hooks/useSharedRAF';
+import GraphicsBoundary from '../GraphicsBoundary';
 
 const hexToNormalizedRGB = hex => {
   hex = hex.replace('#', '');
@@ -74,73 +73,94 @@ void main() {
 }
 `;
 
-const SilkPlane = forwardRef(function SilkPlane({ uniforms }, ref) {
-  // Selector form: re-run only when the viewport actually changes, not on
-  // every unrelated R3F store update (pointer move, frame count, ...).
-  const viewport = useThree(state => state.viewport);
+// A single full-screen plane. Own its renderer synchronously so context
+// creation, shader errors and frame callbacks share one failure path.
+function SilkPlane({ speed, scale, color, noiseIntensity, rotation, active, dpr, fail }) {
+  const canvasRef = useRef(null);
+  const surface = useRef(null);
 
-  useLayoutEffect(() => {
-    if (ref.current) {
-      ref.current.scale.set(viewport.width, viewport.height, 1);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    let renderer, geometry, material, observer, stop;
+    let failed = false;
+    function fallback() {
+      if (failed) return;
+      failed = true;
+      stop?.();
+      fail();
     }
-  }, [ref, viewport]);
+    canvas.addEventListener('webglcontextlost', fallback);
+    try {
+      renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.debug.onShaderError = fallback;
+      geometry = new PlaneGeometry(2, 2);
+      material = new ShaderMaterial({
+        uniforms: {
+          uSpeed: { value: speed },
+          uScale: { value: scale },
+          uNoiseIntensity: { value: noiseIntensity },
+          uColor: { value: new Color(...hexToNormalizedRGB(color)) },
+          uRotation: { value: rotation },
+          uTime: { value: 0 }
+        },
+        vertexShader, fragmentShader
+      });
+      const mesh = new Mesh(geometry, material);
+      const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
+      camera.position.z = 1;
+      let dirty = true;
+      let pixelRatio;
+      const draw = (_, delta) => {
+        if (failed) return;
+        try {
+          if (dirty) {
+            renderer.setDrawingBufferSize(canvas.clientWidth, canvas.clientHeight, pixelRatio);
+            dirty = false;
+          }
+          material.uniforms.uTime.value += delta * .0001;
+          renderer.render(mesh, camera);
+        } catch { fallback(); }
+      };
+      observer = new ResizeObserver(() => { dirty = true; });
+      observer.observe(canvas);
+      surface.current = (enabled, limit) => {
+        stop?.();
+        if (failed || !enabled) return;
+        const next = Math.min(window.devicePixelRatio || 1, limit);
+        if (pixelRatio !== next) dirty = true;
+        pixelRatio = next;
+        stop = registerSharedFrame(draw);
+      };
+    } catch { fallback(); }
+    return () => {
+      failed = true;
+      surface.current = null;
+      stop?.();
+      observer?.disconnect();
+      canvas.removeEventListener('webglcontextlost', fallback);
+      geometry?.dispose();
+      material?.dispose();
+      renderer?.dispose();
+      renderer?.forceContextLoss();
+    };
+  }, [speed, scale, color, noiseIntensity, rotation, fail]);
 
-  useFrame((_, delta) => {
-    ref.current.material.uniforms.uTime.value += 0.1 * delta;
-  });
+  useEffect(() => { surface.current?.(active, dpr); }, [active, dpr, speed, scale, color, noiseIntensity, rotation]);
+  return <canvas ref={canvasRef} />;
+}
 
-  return (
-    <mesh ref={ref}>
-      <planeGeometry args={[1, 1, 1, 1]} />
-      <shaderMaterial uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} />
-    </mesh>
-  );
-});
-SilkPlane.displayName = 'SilkPlane';
-
-const Silk = ({ speed = 5, scale = 1, color = '#7B7481', noiseIntensity = 1.5, rotation = 0 }) => {
-  const meshRef = useRef();
+export default function Silk({ speed = 5, scale = 1, color = '#7B7481', noiseIntensity = 1.5, rotation = 0 }) {
   const wrapperRef = useRef(null);
-  const { dpr, reducedMotion } = usePerformanceTier();
-  // 400px lead so the shader is already animating again before the canvas
-  // itself scrolls into view — no frozen-frame pop-in.
+  const { dpr, reducedMotion, webgl } = usePerformanceTier();
   const inView = useInViewport(wrapperRef, { rootMargin: '400px 0px' });
-  // While the page is still at the very top the hero is unambiguously on
-  // screen — don't let a not-yet-fired observer callback gate it off and
-  // flash the background on first load.
   const hasScrolled = useHasScrolled();
-  const active = (inView || !hasScrolled) && !reducedMotion;
-  // active         -> "always" (full-rate animation)
-  // idle, normal   -> "demand" (no RAF, but invalidate() can wake one frame)
-  // reduced motion -> "never"  (unchanged pre-existing behaviour)
-  const frameloop = active ? 'always' : reducedMotion ? 'never' : 'demand';
-
-  const uniforms = useMemo(
-    () => ({
-      uSpeed: { value: speed },
-      uScale: { value: scale },
-      uNoiseIntensity: { value: noiseIntensity },
-      uColor: { value: new Color(...hexToNormalizedRGB(color)) },
-      uRotation: { value: rotation },
-      uTime: { value: 0 }
-    }),
-    [speed, scale, noiseIntensity, color, rotation]
-  );
 
   return (
     <div className="silk-wrapper" ref={wrapperRef}>
-      {/* active  -> "always": full-rate animation while on screen.
-          idle    -> "demand": R3F schedules no RAF, so an off-screen or
-          reduced-motion canvas costs nothing — but unlike "never",
-          invalidate() still works, so ResumeRender can force an
-          immediate repaint on re-entry / resize / tab-refocus and the
-          canvas never comes back blank or white. */}
-      <Canvas dpr={[Math.min(1, dpr), dpr]} frameloop={frameloop}>
-        <SilkPlane ref={meshRef} uniforms={uniforms} />
-        <ResumeRender active={active} />
-      </Canvas>
+      <GraphicsBoundary disabled={!webgl || reducedMotion}>
+        {fail => <SilkPlane {...{ speed, scale, color, noiseIntensity, rotation, dpr, fail }}
+          active={inView || !hasScrolled} />}
+      </GraphicsBoundary>
     </div>
   );
-};
-
-export default Silk;
+}

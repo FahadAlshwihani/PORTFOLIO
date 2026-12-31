@@ -44,6 +44,41 @@
   height: 100%;
 }
 
+/* Match paintPersonalBack's 1024 × 1440 print using live text. */
+.lanyard-identity {
+  container-type: inline-size;
+  border-radius: 7%;
+  background: white;
+  color: #382f44;
+  text-align: center;
+  box-shadow: 0 8px 28px rgb(0 0 0 / .25);
+}
+.lanyard-identity::before {
+  content: '';
+  display: block;
+  inline-size: 19%;
+  block-size: 2%;
+  margin: 4% auto 10%;
+  background: #272729;
+  border-radius: 4px;
+}
+.lanyard-identity img {
+  width: 85%;
+  height: 59.45%;
+  margin-inline: auto;
+  object-fit: cover;
+  object-position: 50% 32%;
+  border-radius: 3cqw;
+}
+.lanyard-identity strong {
+  display: block;
+  color: #17131d;
+  font: 700 9.5cqw/1.5 Georgia, serif;
+}
+.lanyard-identity span { display: block; font: 600 5.6cqw/1.42 Arial, sans-serif; }
+.lanyard-identity:lang(ar) strong { font-family: var(--font-display); font-size: 10.5cqw; }
+.lanyard-identity:lang(ar) span { font-family: var(--font-heading); font-size: 6cqw; }
+
 [data-lanyard-cursor="grab"] { cursor: grab; }
 [data-lanyard-cursor="grabbing"] { cursor: grabbing; }
 [data-lanyard-cursor="pointer"] { cursor: pointer; }

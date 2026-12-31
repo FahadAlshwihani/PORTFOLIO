@@ -11,12 +11,16 @@
   padding-block-end: max(clamp(1.75rem, 4svh, 3.5rem), env(safe-area-inset-bottom));
   color: #f3eefb;
 }
-.identity-hero-stage { min-block-size: calc(max(4.5rem, env(safe-area-inset-top)) + var(--hero-card-height) + var(--hero-card-bottom)); min-inline-size: 0; padding-block-end: var(--hero-card-bottom); }
+.identity-hero-stage { display: grid; min-block-size: calc(max(4.5rem, env(safe-area-inset-top)) + var(--hero-card-height) + var(--hero-card-bottom)); min-inline-size: 0; padding-block-end: var(--hero-card-bottom); }
 .identity-hero-stage .lanyard-wrapper { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .identity-hero-stage .lanyard-still { --card-height: var(--hero-card-height); left: 50%; inset-inline-start: auto; top: var(--lanyard-card-top, 4.5rem); }
+/* Align the HTML print with the same bottom gap used by frameHeroCard. */
+.identity-hero-stage .lanyard-wrapper:not([data-framed]) { position: relative; }
+.identity-hero-stage .lanyard-wrapper:not([data-framed]) .lanyard-still { top: auto; bottom: 0; }
 .identity-hero-copy { position: relative; z-index: 1; text-align: center; inline-size: min(100%, 64rem); padding-inline: clamp(1rem, 4vw, 2rem); margin-inline: auto; }
 .identity-hero-copy p { margin: 0; }
 .identity-hero-hint { color: #c9b9de; font: 500 .78rem/1.5 var(--font-heading); }
+.identity-hero-stage:has(.lanyard-wrapper:not([role="button"])) + .identity-hero-copy .identity-hero-hint { visibility: hidden; }
 .identity-hint-fine { display: none; }
 .hero-paths { margin-block: clamp(.9rem, 2.6svh, 1.8rem) 1.25rem; container-type: inline-size; }
 .hero-paths h2 { margin: 0 0 .85rem; color: #d9c4ff; font: 600 .8rem/1.6 var(--font-mono); }

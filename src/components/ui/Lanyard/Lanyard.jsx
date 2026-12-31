@@ -1,6 +1,8 @@
 /*! Lanyard adapted from React Bits (David Haz). See ReactBits-LICENSE.md. */
 
-import { useEffect, useMemo, useRef } from 'react';
+import observeSize from '../../../hooks/observeSize';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import GraphicsBoundary from '../GraphicsBoundary';
 import { useTranslation } from 'react-i18next';
 import { usePerformanceTier } from '../../../hooks/usePerformanceTier';
 import useInViewport from '../../../hooks/useInViewport';
@@ -329,11 +331,13 @@ const buildEnvironment = renderer => {
   panel(0.5, [0, -7, 1], [16, 6]);
   panel(0.9, [8, 0, -2], [4, 10]);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromScene(scene, 0.035);
-  pmrem.dispose();
-  geometry.dispose();
-  materials.forEach(material => material.dispose());
-  return target;
+  try {
+    return pmrem.fromScene(scene, 0.035);
+  } finally {
+    pmrem.dispose();
+    geometry.dispose();
+    materials.forEach(material => material.dispose());
+  }
 };
 
 const makeCanvasTexture = (canvas, anisotropy) => {
@@ -709,7 +713,30 @@ const stepSimulation = (sim, dt, physics, time, maxStep, scratch) => {
   sim.calm = energy < 2e-4 ? sim.calm + dt : 0;
 };
 
-const Lanyard = ({
+function IdentityPrint({ image, hidden }) {
+  const { t } = useTranslation();
+  return <div className="lanyard-still" aria-hidden={hidden}>
+    <div className="lanyard-still-print lanyard-identity">
+      <img src={image} fetchPriority="high" alt="" draggable={false} />
+      <strong>{t('hero.lanyard.name')}</strong>
+      <span>{t('hero.lanyard.roleLine1')}</span>
+      <span>{t('hero.lanyard.roleLine2')}</span>
+    </div>
+  </div>;
+}
+
+export default function Lanyard(props) {
+  const { webgl } = usePerformanceTier();
+  const fallback = <div className="lanyard lanyard-wrapper lanyard-static">
+    <IdentityPrint image={props.frontImage} />
+  </div>;
+  return <GraphicsBoundary disabled={!webgl} fallback={fallback}>
+    {fail => <InteractiveCard {...props} onFailure={fail} />}
+  </GraphicsBoundary>;
+}
+
+const InteractiveCard = ({
+  onFailure,
   frontImage,
   frontImagePosition,
   frontImageScale = 1,
@@ -731,7 +758,7 @@ const Lanyard = ({
   elasticity = 0.5,
   breeze = 0.5,
   interactive = true,
-  flipLabel,
+  flipLabel: label,
   identityFirst = false,
   hintId,
   interactionRef,
@@ -740,8 +767,11 @@ const Lanyard = ({
   className = '',
   style
 }) => {
+  const [unavailable, setUnavailable] = useState(false);
+  const flipLabel = unavailable ? undefined : label; // Remove the flip control during context loss.
   const containerRef = useRef(null);
   const flipRef = useRef(null);
+  const [flipped, setFlipped] = useState(false);
   const focusRef = useRef(null);
   const interaction = useRef({ interactionRef, frameRef });
   const settingsRef = useRef(null);
@@ -752,7 +782,11 @@ const Lanyard = ({
   const objectPosition = frontPosition.map(value => `${value * 100}%`).join(' ');
   const { t, i18n } = useTranslation();
   const quality = usePerformanceTier();
-  const visible = useInViewport(containerRef, { rootMargin: '0px' });
+  // Let layout establish the print footprint before allocating the card
+  // renderer. Later exits only suspend physics, never rebuild the scene.
+  const visible = useInViewport(containerRef, { rootMargin: '0px', initial: false });
+  const [started, setStarted] = useState(false);
+  useEffect(() => { if (visible) setStarted(true); }, [visible]);
   const isArabic = i18n.resolvedLanguage === 'ar';
   const print = useMemo(() => ({
     isArabic, name: t('hero.lanyard.name'),
@@ -792,13 +826,14 @@ const Lanyard = ({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return undefined;
+    if (!started || !container) return undefined;
 
     const scratch = createScratch();
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
     } catch {
+      onFailure();
       return undefined;
     }
     renderer.setClearColor(0x000000, 0);
@@ -922,6 +957,13 @@ const Lanyard = ({
     let pointerId = null;
     let time = 0;
     let alive = true;
+    const fail = () => {
+      if (!alive) return;
+      alive = false;
+      stop();
+      onFailure();
+    };
+    renderer.debug.onShaderError = fail;
     let placed = false;
     let hovering = false;
     let press = null;
@@ -1057,11 +1099,12 @@ const Lanyard = ({
           images.front = front;
           images.back = back;
           images.strap = strap;
-          ready = !s.frontImage || Boolean(front);
+          if (s.frontImage && !front) { fail(); return; }
+          ready = true;
           paintFaces();
           repaintStrap();
           loadPrintFonts();
-        });
+        }).catch(fail);
       }
       const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}|${s.frontPosition}|${s.frontScale}`;
       if (ready && (faceKey !== applied.faceKey || applied.print !== s.print)) {
@@ -1261,12 +1304,12 @@ const Lanyard = ({
           nodes.some(node => !Number.isFinite(node.lengthSq()))) {
           cancelGrab();
           placeHanging(sim, layout, false, scratch);
-          container.setAttribute('aria-pressed', 'false');
+          setFlipped(false);
         }
         if (frame) containRelease(body, dt);
         settled = sim.calm > 1.2 && !sim.grab && current.breeze === 0;
       }
-      render();
+      try { render(); } catch { fail(); }
       if (settled) stop();
     };
 
@@ -1359,7 +1402,7 @@ const Lanyard = ({
         direction = scratch.b.subVectors(point, body.position).cross(away).dot(up) < 0 ? -1 : 1;
       }
       sim.turn = sim.turn === 0 ? Math.PI * direction : 0;
-      container.setAttribute('aria-pressed', String(sim.turn !== 0));
+      setFlipped(sim.turn !== 0);
       if (settingsRef.current.reducedMotion) {
         body.quaternion.setFromAxisAngle(up, sim.turn);
         sim.twistRaw = sim.twist = sim.turn;
@@ -1446,24 +1489,42 @@ const Lanyard = ({
     interactionRoot.addEventListener('lostpointercapture', onPointerUp);
     interactionRoot.addEventListener('pointerleave', onLeave);
     container.addEventListener('focus', onFocus);
+    // Release handles against their original context. Three uploads the
+    // retained CPU geometry and artwork again when the context returns.
+    const releaseResources = () => {
+      [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
+      [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(material => material.dispose());
+      [frontTexture, backTexture, strapTexture, grain, weave].forEach(texture => texture.dispose());
+      environment?.dispose();
+      environment = undefined;
+      scene.environment = null;
+    };
     const onLost = event => {
       event.preventDefault();
       lost = true;
+      setUnavailable(true);
       stop();
       cancelGrab();
       canvas.style.visibility = 'hidden';
       delete container.dataset.rendered;
+      releaseResources();
     };
     const onRestored = () => {
       lost = false;
-      environment?.dispose();
-      environment = undefined;
+      setUnavailable(false);
+      [frontTexture, backTexture, strapTexture, grain, weave].forEach(texture => { texture.needsUpdate = true; });
       resize();
     };
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
 
     const resize = () => {
+      try { resizeCard(); } catch { fail(); }
+    };
+    const resizeCard = () => {
+      // Switch from the grid print to the full interaction area in the
+      // same layout pass that writes --lanyard-card-top.
+      if (frame && !container.hasAttribute('data-framed')) container.dataset.framed = '';
       view.width = container.clientWidth;
       view.height = container.clientHeight;
       if (!view.width || !view.height || lost) { stop(); return; }
@@ -1479,9 +1540,7 @@ const Lanyard = ({
       }
       apply();
     };
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(container);
-    if (frame) resizeObserver.observe(frame);
+    const resizeObserver = observeSize(resize, container, frame);
     const onVisibility = () => {
       if (document.hidden) { stop(); cancelGrab(); }
       else start();
@@ -1497,7 +1556,7 @@ const Lanyard = ({
       stop();
       cancelGrab();
       applyRef.current = null;
-      resizeObserver.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
       interactionRoot.removeEventListener('pointerdown', onPointerDown);
@@ -1509,21 +1568,19 @@ const Lanyard = ({
       container.removeEventListener('focus', onFocus);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
-      [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
-      [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(material => material.dispose());
-      [frontTexture, backTexture, strapTexture, grain, weave].forEach(texture => texture.dispose());
-      environment?.dispose();
+      releaseResources();
+      delete container.dataset.framed;
       delete container.dataset.rendered;
       renderer.dispose();
       renderer.forceContextLoss();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
-  }, [identityFirst]);
+  }, [started, identityFirst, onFailure]);
 
   return (
     <div ref={containerRef} className={`lanyard lanyard-wrapper ${className}`.trim()} style={style}
       role={flipLabel ? 'button' : undefined} tabIndex={flipLabel ? 0 : undefined} aria-label={flipLabel}
-      aria-pressed={flipLabel ? false : undefined} aria-describedby={hintId}
+      aria-pressed={flipLabel ? flipped : undefined} aria-describedby={flipLabel ? hintId : undefined}
       onKeyDown={event => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
@@ -1531,7 +1588,7 @@ const Lanyard = ({
       }}
       onClick={event => { if (event.detail === 0) flipRef.current?.(); }}>
       {flipLabel && <span ref={focusRef} className="lanyard-focus" aria-hidden="true" />}
-      {frontImage && <div className="lanyard-still" aria-hidden="true">
+      {identityFirst || unavailable ? <IdentityPrint image={frontImage} hidden={!unavailable} /> : frontImage && <div className="lanyard-still" aria-hidden="true">
         <div className="lanyard-still-print">
           <img
             src={frontImage}
@@ -1544,5 +1601,3 @@ const Lanyard = ({
     </div>
   );
 };
-
-export default Lanyard;

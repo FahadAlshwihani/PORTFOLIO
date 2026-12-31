@@ -44,7 +44,7 @@ test('a child losing implicit touch capture does not cancel showcase swipe', () 
   expect(change).toHaveBeenCalledWith(1);
 });
 
-test('waits for the incoming texture and draws the endpoint before committing selection', async () => {
+test.each([false, true])('commits the incoming project after texture preparation (draw failure: %s)', async fails => {
   mockDraw.mockReturnValue(true);
   jest.useFakeTimers();
   const originalImage = window.Image;
@@ -80,8 +80,17 @@ test('waits for the incoming texture and draws the endpoint before committing se
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('heading')).toHaveTextContent('first');
     expect(mockDraw).not.toHaveBeenCalled();
+    if (fails) mockDraw.mockImplementationOnce(() => { throw new Error('draw failed'); });
     requests.get('/second.webp').onload();
     await advance();
+    if (fails) {
+      expect(screen.getByRole('heading')).toHaveTextContent('second');
+      expect(container.querySelector('canvas').hidden).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      expect(screen.getByRole('heading')).toHaveTextContent('third');
+      expect(mockDraw).toHaveBeenCalledTimes(1);
+      return;
+    }
     act(() => { for (const frame of [...mockFrames]) frame(1000); });
     expect(screen.getByRole('heading')).toHaveTextContent('first');
     act(() => { for (const frame of [...mockFrames]) frame(1600); });

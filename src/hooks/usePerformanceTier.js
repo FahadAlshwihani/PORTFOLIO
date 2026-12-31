@@ -20,7 +20,20 @@ const TIER_CONFIG = {
 // pushes the score DOWN (software/old-integrated renderers) — it never
 // pushes it up, so a misidentified/unknown GPU just falls back to the
 // CPU-core/memory heuristics instead of over-trusting a string match.
-function detectStaticTier() {
+// Share one disposable probe across all five renderers. A successful probe
+// is advisory only: each real context can still fail independently.
+function detectGraphics() {
+  let gl;
+  try {
+    gl = document.createElement('canvas').getContext('webgl2');
+  } catch { /* Browser policy may throw instead of returning null. */ }
+  if (!gl) return { webgl: false, tier: 'very-low' };
+  const tier = detectStaticTier(gl);
+  try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* Optional extension. */ }
+  return { webgl: true, tier };
+}
+
+function detectStaticTier(gl) {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'high';
 
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'very-low';
@@ -30,8 +43,6 @@ function detectStaticTier() {
 
   let gpuPenalty = 0;
   try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
     const dbg = gl?.getExtension('WEBGL_debug_renderer_info');
     const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     const r = renderer.toLowerCase();
@@ -39,7 +50,7 @@ function detectStaticTier() {
     else if (/intel/.test(r) && !/iris\s?xe|arc\b/.test(r)) gpuPenalty = 1; // older integrated Intel (UHD/HD Graphics)
     else if (/mali-[gt]?[1-4]\d\d|adreno\s?[1-5]\d\d/.test(r)) gpuPenalty = 1; // low/mid mobile GPUs
   } catch {
-    // WebGL unavailable entirely — treat as a strong low-end signal below.
+    // Privacy settings can block GPU identification.
     gpuPenalty = 2;
   }
 
@@ -66,7 +77,8 @@ function downgrade(tier) {
 const PerformanceTierContext = createContext(null);
 
 export function PerformanceTierProvider({ children }) {
-  const [tier, setTier] = useState(detectStaticTier);
+  const [graphics] = useState(detectGraphics);
+  const [tier, setTier] = useState(graphics.tier);
   const [reducedMotion, setReducedMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   );
@@ -86,7 +98,7 @@ export function PerformanceTierProvider({ children }) {
   // time, so nothing after the initial settle-in window ever visibly
   // shifts quality.
   useEffect(() => {
-    if (reducedMotion || downgradedRef.current) return undefined;
+    if (!graphics.webgl || reducedMotion || downgradedRef.current) return undefined;
     let rafId;
     let frames = 0;
     let longTaskTime = 0;
@@ -128,8 +140,7 @@ export function PerformanceTierProvider({ children }) {
       cancelAnimationFrame(rafId);
       po?.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reducedMotion]);
+  }, [graphics, reducedMotion]);
 
   // Mirror the resolved tier onto <html> so purely-visual CSS (e.g. the
   // progressive backdrop-blur stacks over the animated canvases) can
@@ -143,8 +154,8 @@ export function PerformanceTierProvider({ children }) {
 
   const value = useMemo(() => {
     const config = TIER_CONFIG[tier];
-    return { tier, reducedMotion, ...config };
-  }, [tier, reducedMotion]);
+    return { tier, reducedMotion, webgl: graphics.webgl, ...config };
+  }, [tier, reducedMotion, graphics]);
 
   return <PerformanceTierContext.Provider value={value}>{children}</PerformanceTierContext.Provider>;
 }
@@ -153,5 +164,5 @@ export function PerformanceTierProvider({ children }) {
 // still get a sane, safe-by-default mid tier rather than crashing.
 export function usePerformanceTier() {
   const ctx = useContext(PerformanceTierContext);
-  return ctx || { tier: 'medium', reducedMotion: false, ...TIER_CONFIG.medium };
+  return ctx || { webgl: true, tier: 'medium', reducedMotion: false, ...TIER_CONFIG.medium };
 }

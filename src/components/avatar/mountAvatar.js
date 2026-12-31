@@ -147,12 +147,15 @@ export async function mountAvatar({ link, canvas, signal }) {
     y = next;
     lastScroll = now;
   };
-  const watcher = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting === visible) return;
-    visible = entry.isIntersecting;
-    sync();
-  });
-  watcher?.observe(link);
+  let watcher;
+  try {
+    watcher = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting === visible) return;
+      visible = entry.isIntersecting;
+      sync();
+    });
+    watcher.observe(link);
+  } catch { watcher?.disconnect(); }
   const listeners = [
     [window, 'pointermove', pointer], [window, 'pointerdown', pointerDown], [window, 'pointerout', moveOut],
     [window, 'blur', leave], [window, 'resize', resize], [window, 'scroll', scroll],

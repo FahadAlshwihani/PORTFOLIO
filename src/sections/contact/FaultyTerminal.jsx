@@ -231,6 +231,7 @@ function hexToRgb(hex) {
 }
 
 export default function FaultyTerminal({
+  onFailure,
   scale = 1,
   gridMul = [2, 1],
   digitSize = 1.5,
@@ -262,11 +263,14 @@ export default function FaultyTerminal({
   ...rest
 }) {
   const containerRef = useRef(null);
-  const programRef = useRef(null);
-  const rendererRef = useRef(null);
+  const budget = useRef({ dpr, maxPixels, glyphAA });
+  const resizeRef = useRef(null);
+  useEffect(() => {
+    budget.current = { dpr, maxPixels, glyphAA };
+    resizeRef.current?.();
+  }, [dpr, maxPixels, glyphAA]);
   const mouseRef = useRef({ x: 0.5, y: 0.5 });
   const smoothMouseRef = useRef({ x: 0.5, y: 0.5 });
-  const frozenTimeRef = useRef(0);
   const rafRef = useRef(0);
   const loadAnimationStartRef = useRef(0);
   const timeOffsetRef = useRef(Math.random() * 100);
@@ -321,136 +325,158 @@ export default function FaultyTerminal({
     const ctn = containerRef.current;
     if (!ctn) return;
 
-    const renderer = new Renderer({ dpr });
-    rendererRef.current = renderer;
-    const gl = renderer.gl;
-    gl.clearColor(0, 0, 0, 1);
+    let gl, geometry, program, resizeObserver;
+    let failed = false;
+    const fail = () => {
+      if (failed) return;
+      failed = true;
+      cancelAnimationFrame(rafRef.current);
+      onFailure();
+    };
+    function initialize() {
+      const renderer = new Renderer({ dpr: budget.current.dpr });
+      gl = renderer.gl;
+      gl.clearColor(0, 0, 0, 1);
 
-    const geometry = new Triangle(gl);
+      geometry = new Triangle(gl);
 
-    const program = new Program(gl, {
-      vertex: vertexShader,
-      fragment: fragmentShader,
-      uniforms: {
-        iTime: { value: 0 },
-        iResolution: {
-          value: new Color(gl.canvas.width, gl.canvas.height, gl.canvas.width / gl.canvas.height)
-        },
-        uScale: { value: scale },
+      program = new Program(gl, {
+        vertex: vertexShader,
+        fragment: fragmentShader,
+        uniforms: {
+          iTime: { value: 0 },
+          iResolution: {
+            value: new Color(gl.canvas.width, gl.canvas.height, gl.canvas.width / gl.canvas.height)
+          },
+          uScale: { value: scale },
 
-        uGridMul: { value: new Float32Array(gridMul) },
-        uDigitSize: { value: digitSize },
-        uScanlineIntensity: { value: scanlineIntensity },
-        uGlitchAmount: { value: glitchAmount },
-        uFlickerAmount: { value: flickerAmount },
-        uNoiseAmp: { value: noiseAmp },
-        uChromaticAberration: { value: chromaticAberration },
-        uDither: { value: ditherValue },
-        uCurvature: { value: curvature },
-        uTint: { value: new Color(tintVec[0], tintVec[1], tintVec[2]) },
-        uMouse: {
-          value: new Float32Array([smoothMouseRef.current.x, smoothMouseRef.current.y])
-        },
-        uMouseStrength: { value: mouseStrength },
-        uUseMouse: { value: mouseReact ? 1 : 0 },
-        uPageLoadProgress: { value: pageLoadAnimation ? 0 : 1 },
-        uUsePageLoadAnimation: { value: pageLoadAnimation ? 1 : 0 },
-        uBrightness: { value: brightness },
-        uGlyphAA: { value: glyphAA }
+          uGridMul: { value: new Float32Array(gridMul) },
+          uDigitSize: { value: digitSize },
+          uScanlineIntensity: { value: scanlineIntensity },
+          uGlitchAmount: { value: glitchAmount },
+          uFlickerAmount: { value: flickerAmount },
+          uNoiseAmp: { value: noiseAmp },
+          uChromaticAberration: { value: chromaticAberration },
+          uDither: { value: ditherValue },
+          uCurvature: { value: curvature },
+          uTint: { value: new Color(tintVec[0], tintVec[1], tintVec[2]) },
+          uMouse: {
+            value: new Float32Array([smoothMouseRef.current.x, smoothMouseRef.current.y])
+          },
+          uMouseStrength: { value: mouseStrength },
+          uUseMouse: { value: mouseReact ? 1 : 0 },
+          uPageLoadProgress: { value: pageLoadAnimation ? 0 : 1 },
+          uUsePageLoadAnimation: { value: pageLoadAnimation ? 1 : 0 },
+          uBrightness: { value: brightness },
+          uGlyphAA: { value: budget.current.glyphAA }
+        }
+      });
+      if (!gl.getProgramParameter(program.program, gl.LINK_STATUS)) throw new Error('Terminal shader unavailable');
+
+      const mesh = new Mesh(gl, { geometry, program });
+
+      function resize() {
+        const { dpr, maxPixels, glyphAA } = budget.current;
+        program.uniforms.uGlyphAA.value = glyphAA;
+        const cssW = ctn.offsetWidth;
+        const cssH = ctn.offsetHeight;
+        // Clamp the effective device-pixel-ratio so cssW*cssH*dpr^2 never
+        // exceeds maxPixels for this shader — independent of how large the
+        // container is stretched or how high the tier's own dpr is.
+        const fitDpr = Math.sqrt(maxPixels / Math.max(1, cssW * cssH));
+        renderer.dpr = Math.max(0.5, Math.min(dpr, fitDpr));
+        renderer.setSize(cssW, cssH);
+        program.uniforms.iResolution.value = new Color(
+          gl.canvas.width,
+          gl.canvas.height,
+          gl.canvas.width / gl.canvas.height
+        );
       }
-    });
-    programRef.current = program;
 
-    const mesh = new Mesh(gl, { geometry, program });
+      const onResize = () => {
+        try { resize(); } catch { fail(); }
+      };
+      resizeRef.current = onResize;
+      resizeObserver = new ResizeObserver(onResize);
+      resizeObserver.observe(ctn);
+      resize();
 
-    function resize() {
-      if (!ctn || !renderer) return;
-      const cssW = ctn.offsetWidth;
-      const cssH = ctn.offsetHeight;
-      // Clamp the effective device-pixel-ratio so cssW*cssH*dpr^2 never
-      // exceeds maxPixels for this shader — independent of how large the
-      // container is stretched or how high the tier's own dpr is.
-      const fitDpr = Math.sqrt(maxPixels / Math.max(1, cssW * cssH));
-      renderer.dpr = Math.max(0.5, Math.min(dpr, fitDpr));
-      renderer.setSize(cssW, cssH);
-      program.uniforms.iResolution.value = new Color(
-        gl.canvas.width,
-        gl.canvas.height,
-        gl.canvas.width / gl.canvas.height
-      );
-    }
+      const update = t => {
+        // Actually stop the loop while paused — don't keep requesting frames
+        // and rendering a frozen scene every tick. `rafRef.current = 0` is
+        // the "loop is stopped" signal the pause-toggle effect above checks
+        // before restarting it.
+        if (failed || pauseRef.current) {
+          rafRef.current = 0;
+          return;
+        }
+        rafRef.current = requestAnimationFrame(update);
 
-    const resizeObserver = new ResizeObserver(() => resize());
-    resizeObserver.observe(ctn);
-    resize();
+        if (pageLoadAnimation && loadAnimationStartRef.current === 0) {
+          loadAnimationStartRef.current = t;
+        }
 
-    const update = t => {
-      // Actually stop the loop while paused — don't keep requesting frames
-      // and rendering a frozen scene every tick. `rafRef.current = 0` is
-      // the "loop is stopped" signal the pause-toggle effect above checks
-      // before restarting it.
-      if (pauseRef.current) {
-        rafRef.current = 0;
-        return;
-      }
+        const elapsed = (t * 0.001 + timeOffsetRef.current) * timeScale;
+        program.uniforms.iTime.value = elapsed;
+
+        if (pageLoadAnimation && loadAnimationStartRef.current > 0) {
+          const animationDuration = 2000;
+          const animationElapsed = t - loadAnimationStartRef.current;
+          const progress = Math.min(animationElapsed / animationDuration, 1);
+          program.uniforms.uPageLoadProgress.value = progress;
+        }
+
+        if (mouseReact) {
+          const dampingFactor = 0.08;
+          const smoothMouse = smoothMouseRef.current;
+          const mouse = mouseRef.current;
+          smoothMouse.x += (mouse.x - smoothMouse.x) * dampingFactor;
+          smoothMouse.y += (mouse.y - smoothMouse.y) * dampingFactor;
+
+          const mouseUniform = program.uniforms.uMouse.value;
+          mouseUniform[0] = smoothMouse.x;
+          mouseUniform[1] = smoothMouse.y;
+        }
+
+        try { renderer.render({ scene: mesh }); } catch { fail(); }
+      };
+      updateRef.current = update;
       rafRef.current = requestAnimationFrame(update);
-
-      if (pageLoadAnimation && loadAnimationStartRef.current === 0) {
-        loadAnimationStartRef.current = t;
-      }
-
-      const elapsed = (t * 0.001 + timeOffsetRef.current) * timeScale;
-      program.uniforms.iTime.value = elapsed;
-      frozenTimeRef.current = elapsed;
-
-      if (pageLoadAnimation && loadAnimationStartRef.current > 0) {
-        const animationDuration = 2000;
-        const animationElapsed = t - loadAnimationStartRef.current;
-        const progress = Math.min(animationElapsed / animationDuration, 1);
-        program.uniforms.uPageLoadProgress.value = progress;
-      }
+      gl.canvas.addEventListener('webglcontextlost', fail);
+      ctn.appendChild(gl.canvas);
 
       if (mouseReact) {
-        const dampingFactor = 0.08;
-        const smoothMouse = smoothMouseRef.current;
-        const mouse = mouseRef.current;
-        smoothMouse.x += (mouse.x - smoothMouse.x) * dampingFactor;
-        smoothMouse.y += (mouse.y - smoothMouse.y) * dampingFactor;
-
-        const mouseUniform = program.uniforms.uMouse.value;
-        mouseUniform[0] = smoothMouse.x;
-        mouseUniform[1] = smoothMouse.y;
+        window.addEventListener('mousemove', handleMouseMove, { passive: true });
+        window.addEventListener('touchmove', handleTouchMove, { passive: true });
       }
-
-      renderer.render({ scene: mesh });
-    };
-    updateRef.current = update;
-    rafRef.current = requestAnimationFrame(update);
-    ctn.appendChild(gl.canvas);
-
-    if (mouseReact) {
-      window.addEventListener('mousemove', handleMouseMove, { passive: true });
-      window.addEventListener('touchmove', handleTouchMove, { passive: true });
     }
+    try { initialize(); } catch { fail(); }
 
     return () => {
+      failed = true;
+      resizeRef.current = null;
       cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
       updateRef.current = null;
-      resizeObserver.disconnect();
+      resizeObserver?.disconnect();
       if (mouseReact) {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('touchmove', handleTouchMove);
       }
-      if (gl.canvas.parentElement === ctn) ctn.removeChild(gl.canvas);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (gl) {
+        gl.canvas.removeEventListener('webglcontextlost', fail);
+        gl.canvas.remove();
+        geometry?.remove();
+        program?.remove();
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
       loadAnimationStartRef.current = 0;
       timeOffsetRef.current = Math.random() * 100;
     };
     // pause intentionally excluded — see pauseRef above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    dpr,
+    onFailure,
     timeScale,
     scale,
     gridMul,
@@ -467,8 +493,6 @@ export default function FaultyTerminal({
     mouseStrength,
     pageLoadAnimation,
     brightness,
-    maxPixels,
-    glyphAA,
     handleMouseMove,
     handleTouchMove
   ]);

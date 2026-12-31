@@ -79,7 +79,7 @@
          this the moment it mounts, above the fold, on first paint — worth
          starting the fetch in parallel with JS bundle download rather than
          waiting for React to mount and useTexture/Image() to request it. -->
-    <link rel="preload" as="image" href="%PUBLIC_URL%/ME.jpeg" />
+    <link rel="preload" as="image" fetchpriority="high" href="%PUBLIC_URL%/ME.jpeg" />
 
     <!-- Structured data. Every field here mirrors content already published
          elsewhere on the page (profile section, experience timeline, tech

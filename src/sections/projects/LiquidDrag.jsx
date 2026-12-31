@@ -1,3 +1,4 @@
+import observeSize from '../../hooks/observeSize';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import useInViewport from '../../hooks/useInViewport';
 import { usePerformanceTier } from '../../hooks/usePerformanceTier';
@@ -22,8 +23,8 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
   const host = useRef(null);
   const canvas = useRef(null);
   const controls = useRef(null);
-  const near = useInViewport(host, { rootMargin: '700px 0px' });
-  const visible = useInViewport(host, { rootMargin: '0px' });
+  const near = useInViewport(host, { rootMargin: '700px 0px', initial: false });
+  const visible = useInViewport(host, { rootMargin: '0px', initial: false });
   const quality = usePerformanceTier();
   const latest = useRef(null);
   latest.current = { slides, index, dir, onChange, near, visible, quality };
@@ -35,7 +36,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     let renderer, metrics, work, stopFrame, gesture, transition, pending, handoff;
     let queuedStep = 0;
     let preparing = false;
-    let failed = false;
+    let failed = latest.current.quality.webgl === false;
     let disposed = false;
     let lost = false;
     let progress = 0;
@@ -104,6 +105,16 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       image.src = slide.image;
     }
 
+    function disableEffects() {
+      failed = true;
+      showCanvas(false);
+      renderer?.dispose();
+      renderer = undefined;
+      const action = pending;
+      pending = undefined;
+      if (action) commitSelection(at(latest.current.index + action.step));
+    }
+
     function prepare() {
       if (work || preparing || disposed || lost || failed || !metrics || document.hidden ||
           !latest.current.near || latest.current.quality.reducedMotion ||
@@ -133,15 +144,10 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
         }
         if (!renderer && images.get(items[current].id)?.ready) {
           try { renderer = createLiquidRenderer(surface); } catch { /* DOM remains interactive. */ }
-          if (!renderer) {
-            failed = true;
-            if (pending) commitSelection(at(current + pending.step));
-            pending = undefined;
-            return;
-          }
+          if (!renderer) { disableEffects(); return; }
         }
         if (!renderer) return;
-        renderer.retain(ids);
+        try { renderer.retain(ids); } catch { disableEffects(); return; }
         if (pending && pairReady(current, at(current + pending.step))) {
           const action = pending;
           pending = undefined;
@@ -171,11 +177,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
             renderer.prepare(nextTexture, images.get(nextTexture.id).image, metrics, keyFor(nextTexture));
             prepare();
           } catch {
-            renderer.dispose();
-            renderer = undefined;
-            failed = true;
-            if (pending) commitSelection(at(current + pending.step));
-            pending = undefined;
+            disableEffects();
           }
         });
       });
@@ -190,9 +192,14 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
     function draw(from, to, amount, speed, direction) {
       const items = latest.current.slides;
       if (!drawing() || !pairReady(from, to)) return false;
-      const ok = renderer.draw(items[from].id, items[to].id, amount, speed, pointerY, direction);
-      if (ok) showCanvas(true);
-      return ok;
+      try {
+        const ok = renderer.draw(items[from].id, items[to].id, amount, speed, pointerY, direction);
+        if (ok) showCanvas(true);
+        return ok;
+      } catch {
+        disableEffects();
+        return false;
+      }
     }
 
     function go(step, commit = true, releaseSpeed = 0) {
@@ -207,7 +214,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       const sign = step * (direction === 'rtl' ? -1 : 1);
       const start = surface.hidden ? 0 : progress;
       stop();
-      const needsTexture = drawing() && !failed && !lost && metrics &&
+      const needsTexture = drawing() && latest.current.near && !failed && !lost && metrics &&
         Boolean(latest.current.slides[from].image && latest.current.slides[to].image) &&
         latest.current.quality.tier !== 'very-low';
       if (commit && needsTexture && !pairReady(from, to)) {
@@ -352,9 +359,7 @@ export default function LiquidDrag({ slides, index, onChange, dir, label, childr
       }
       prepare();
     }
-    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    resize?.observe(root);
-    resize?.observe(root.querySelector('.showcase-art-frame'));
+    const resize = observeSize(measure, root, root.querySelector('.showcase-art-frame'));
     if (!resize) window.addEventListener('resize', measure);
     const downEvents = [['pointerdown', down], ['pointermove', move], ['pointerup', up],
       ['pointercancel', up], ['lostpointercapture', up]];

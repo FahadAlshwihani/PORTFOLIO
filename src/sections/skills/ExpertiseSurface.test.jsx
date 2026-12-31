@@ -5,6 +5,18 @@ import { mountExpertise } from './expertiseRenderer';
 
 jest.mock('./expertiseRenderer', () => ({ mountExpertise: jest.fn() }));
 
+test('keeps the HTML and SVG layer when viewport observation fails', () => {
+  const original = window.IntersectionObserver;
+  window.IntersectionObserver = class { constructor() { throw new Error('unavailable'); } };
+  try {
+    const { container } = render(<Host />);
+    expect(container.firstChild).toBeInTheDocument();
+    expect(mountExpertise).not.toHaveBeenCalled();
+  } finally {
+    window.IntersectionObserver = original;
+  }
+});
+
 function Host() {
   const host = useRef(null);
   return <div ref={host}><ExpertiseSurface host={host} /></div>;

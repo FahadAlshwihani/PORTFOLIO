@@ -28,6 +28,7 @@
      not a hard edge), then keeps climbing through the rest of Skills,
      Contact, and Footer up to full strength at the very bottom. */
   --sh: var(--skills-height, 700px);
+  --mask-start: calc(var(--sh) * 0.48);
   mask-image: linear-gradient(
     to top,
     #000 0%,
@@ -37,7 +38,7 @@
     rgba(0, 0, 0, 0.55) calc(100% - var(--sh) * 0.85),
     rgba(0, 0, 0, 0.45) calc(100% - var(--sh) * 0.7),
     rgba(0, 0, 0, 0.32) calc(100% - var(--sh) * 0.58),
-    transparent calc(100% - var(--sh) * 0.48)
+    transparent calc(100% - var(--mask-start))
   );
   -webkit-mask-image: linear-gradient(
     to top,
@@ -48,9 +49,12 @@
     rgba(0, 0, 0, 0.55) calc(100% - var(--sh) * 0.85),
     rgba(0, 0, 0, 0.45) calc(100% - var(--sh) * 0.7),
     rgba(0, 0, 0, 0.32) calc(100% - var(--sh) * 0.58),
-    transparent calc(100% - var(--sh) * 0.48)
+    transparent calc(100% - var(--mask-start))
   );
 }
+
+/* Observe only the part where the mask can actually show the shader. */
+.ending-scene-viewport { position: absolute; inset: var(--mask-start) 0 0; }
 
 /* Pins the shader to one maximum viewport and lets it scroll-follow the
    lower sections, instead of stretching it to the full Skills + Contact +
@@ -64,6 +68,7 @@
    while remaining approximately one screen tall. Sticky rather than fixed
    keeps the shader bounded to EndingScene and under its full-height mask. */
 .ending-scene-canvas {
+  background: radial-gradient(ellipse at 55% 90%, #23153f, #0c0816 65%, #000);
   position: sticky;
   top: 0;
   height: 100vh;

@@ -1,7 +1,9 @@
+import observeSize from '../../hooks/observeSize';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { usePerformanceTier } from '../../hooks/usePerformanceTier';
 import usePointerCapabilities from '../../hooks/usePointerCapabilities';
-import useReducedMotion from '../../hooks/useReducedMotion';
+import useInViewport from '../../hooks/useInViewport';
+import GraphicsBoundary from '../../components/ui/GraphicsBoundary';
 import './EndingScene.css';
 
 // ogl + this heavy shader are pulled into their own chunk. The canvas
@@ -15,6 +17,7 @@ const FaultyTerminal = lazy(() => import('./FaultyTerminal'));
 // ~one viewport tall, and this ceiling keeps a large/high-DPR monitor
 // from rendering this very heavy shader at native 4K when it sits behind
 // an 18px blur where the extra resolution isn't perceptible anyway.
+const GRID = [2, 1];
 const SHADER_TIER = {
   high: { dpr: 2, maxPixels: 3_500_000, glyphAA: 1 },
   medium: { dpr: 1.5, maxPixels: 2_200_000, glyphAA: 1 },
@@ -33,26 +36,19 @@ const SHADER_TIER = {
 // viewport or language), `children` (Contact + Footer) render after it —
 // both sit in the same normal-flow foreground layer, above the canvas.
 export default function EndingScene({ skills, children }) {
-  const wrapperRef = useRef(null);
+  const viewportRef = useRef(null);
   const skillsRef = useRef(null);
-  const [isNearViewport, setIsNearViewport] = useState(true);
+  const isNearViewport = useInViewport(viewportRef, { initial: false, fallback: false });
+  const [started, setStarted] = useState(false);
   const [skillsHeight, setSkillsHeight] = useState(700);
-  const reducedMotion = useReducedMotion();
-  const { tier } = usePerformanceTier();
+  const { tier, reducedMotion, webgl } = usePerformanceTier();
   const { finePointer } = usePointerCapabilities();
   const shaderCfg = SHADER_TIER[tier] || SHADER_TIER.medium;
 
+  // Defer both the import and GL setup. After first entry, pause in place.
   useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsNearViewport(prev => (prev === entry.isIntersecting ? prev : entry.isIntersecting)),
-      { rootMargin: '200px 0px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+    if (isNearViewport && webgl && !reducedMotion) setStarted(true);
+  }, [isNearViewport, webgl, reducedMotion]);
 
   useEffect(() => {
     const el = skillsRef.current;
@@ -61,47 +57,50 @@ export default function EndingScene({ skills, children }) {
     // Round and only commit real changes — this drives a CSS var, and a
     // sub-pixel ResizeObserver jitter shouldn't re-render EndingScene
     // (and recompute the mask) for a difference nobody can see.
-    const ro = new ResizeObserver(([entry]) => {
+    const ro = observeSize(([entry]) => {
       const next = Math.round(entry.contentRect.height);
       setSkillsHeight(prev => (Math.abs(prev - next) < 1 ? prev : next));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+    }, el);
+    return () => ro?.disconnect();
   }, []);
 
   return (
-    <div className="ending-scene" ref={wrapperRef} style={{ '--skills-height': `${skillsHeight}px` }}>
+    <div className="ending-scene" style={{ '--skills-height': `${skillsHeight}px` }}>
       <div className="ending-scene-background" aria-hidden="true">
+        <div className="ending-scene-viewport" ref={viewportRef} />
         {/* The shader canvas is pinned to one maximum viewport (sticky)
             instead of being stretched to the full Skills+Contact+Footer height.
             That alone cuts its per-frame fragment count by ~4-15x. The
             dissolve still reads correctly because the mask lives on the
             full-height parent above, not on this element. */}
         <div className="ending-scene-canvas">
-          <Suspense fallback={null}>
-          <FaultyTerminal
-            dpr={shaderCfg.dpr}
-            maxPixels={shaderCfg.maxPixels}
-            glyphAA={shaderCfg.glyphAA}
-            scale={2.6}
-            gridMul={[2, 1]}
-            digitSize={0.85}
-            timeScale={0.24}
-            pause={reducedMotion || !isNearViewport}
-            scanlineIntensity={0.22}
-            glitchAmount={0.35}
-            flickerAmount={0.18}
-            noiseAmp={1.1}
-            chromaticAberration={0}
-            dither={0}
-            curvature={0.08}
-            tint="#5227FF"
-            mouseReact={!reducedMotion && finePointer}
-            mouseStrength={0.4}
-            pageLoadAnimation={false}
-            brightness={0.6}
-          />
-          </Suspense>
+          {started && <GraphicsBoundary>
+            {fail => <Suspense fallback={null}>
+              <FaultyTerminal
+                onFailure={fail}
+                dpr={shaderCfg.dpr}
+                maxPixels={shaderCfg.maxPixels}
+                glyphAA={shaderCfg.glyphAA}
+                scale={2.6}
+                gridMul={GRID}
+                digitSize={0.85}
+                timeScale={0.24}
+                pause={reducedMotion || !isNearViewport}
+                scanlineIntensity={0.22}
+                glitchAmount={0.35}
+                flickerAmount={0.18}
+                noiseAmp={1.1}
+                chromaticAberration={0}
+                dither={0}
+                curvature={0.08}
+                tint="#5227FF"
+                mouseReact={finePointer}
+                mouseStrength={0.4}
+                pageLoadAnimation={false}
+                brightness={0.6}
+              />
+            </Suspense>}
+          </GraphicsBoundary>}
         </div>
         {/* Two progressive backdrop-blur bands (was three). Each one
             re-blurs the animated shader behind it every frame, so the

@@ -4,6 +4,10 @@
   width: 100%;
   height: 100%;
   z-index: 0;
+  background:
+    radial-gradient(ellipse at 20% 0, #351861, transparent 62%),
+    radial-gradient(ellipse at 87% 48%, #301654, transparent 58%),
+    #10071e;
 }
 
 .silk-wrapper canvas {

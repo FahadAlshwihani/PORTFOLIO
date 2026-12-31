@@ -18,26 +18,20 @@ function getPool(rootMargin) {
   if (pool) return pool;
 
   const callbacks = new Map();
-  const observer =
-    typeof IntersectionObserver === 'undefined'
-      ? null
-      : new IntersectionObserver(
-          entries => {
-            for (const entry of entries) {
-              const cb = callbacks.get(entry.target);
-              if (cb) cb(entry.isIntersecting);
-            }
-          },
-          { rootMargin }
-        );
+  let observer;
+  try {
+    observer = new IntersectionObserver(entries => {
+      for (const entry of entries) callbacks.get(entry.target)?.(entry.isIntersecting);
+    }, { rootMargin });
+  } catch { /* Missing or blocked visibility API. */ }
 
   pool = { observer, callbacks };
-  pools.set(rootMargin, pool);
+  if (observer) pools.set(rootMargin, pool);
   return pool;
 }
 
-export default function useInViewport(ref, { rootMargin = '200px 0px', enabled = true } = {}) {
-  const [inView, setInView] = useState(true);
+export default function useInViewport(ref, { rootMargin = '200px 0px', enabled = true, initial = true, fallback = true } = {}) {
+  const [inView, setInView] = useState(initial);
 
   useEffect(() => {
     if (!enabled) {
@@ -49,20 +43,25 @@ export default function useInViewport(ref, { rootMargin = '200px 0px', enabled =
 
     const pool = getPool(rootMargin);
     if (!pool.observer) {
-      setInView(true);
+      setInView(fallback);
       return undefined;
     }
 
     const handler = isIntersecting =>
       setInView(prev => (prev === isIntersecting ? prev : isIntersecting));
     pool.callbacks.set(el, handler);
-    pool.observer.observe(el);
+    try { pool.observer.observe(el); }
+    catch {
+      pool.callbacks.delete(el);
+      setInView(fallback);
+      return undefined;
+    }
 
     return () => {
       pool.observer.unobserve(el);
       pool.callbacks.delete(el);
     };
-  }, [ref, rootMargin, enabled]);
+  }, [ref, rootMargin, enabled, fallback]);
 
   return inView;
 }
