@@ -76,3 +76,16 @@ RAF percentiles conceal startup stalls. They measure callback spacing, not compl
 A separate six-second cold desktop CPU sample mapped expensive first uses to OGL `setShaders` (~1.30s sampled), Three program link and uniform initialization in the lanyard render and PMREM stacks (~.66s and multiple smaller samples), context setup (~.48s) and the tier probe (~.35s). These are sample attributions, not additive savings. The OGL vendor and closing chunks appeared in initial Lighthouse requests despite code splitting. With WebGL off and only the OGL vendor request held pending locally, the main content remained after 5s but a second graphics creation error still occurred. This supports independently guarding both backgrounds.
 
 Prioritize fallback isolation, then measure deferring the closing field, tier probing and nonessential shader compilation one variable at a time. Verify portrait visibility and actual time to usable card separately. Preserve static-first content during initialization. Do not raise DPR or add postprocessing to compensate. Re-run the same tests with and without WebGL and with reduced motion. No analytics were installed.
+
+## Phase 01 comparison
+
+Measured the Phase 01 application at e8aa1b6 against the original 43b466f build. Same Chrome, hardware, Brotli server and Lighthouse presets as above. Three cold runs per profile because blocking time varied. Medians below. Both builds exclude the 32 untracked TripSplit screenshots.
+
+| Profile | Performance | FCP | LCP | TBT | CLS | Transfer B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mobile | 34 | 3.76s | 7.20s | 8,051ms | .00068 | 1,238,490 |
+| Desktop | 62 | 1.03s | 1.44s | 1,863ms | .00034 | 1,250,053 |
+
+Mobile TBT ranged from 7,939 to 9,648ms. Desktop LCP was effectively flat. Neither profile requested OGL or the terminal chunk on initial navigation. Direct Three.js ownership of Silk's single plane keeps its original GLSL and removes the Fiber wrapper from the initial bundle. Main JS is 1,170,600 raw / 312,618 gzip bytes, down 95,624 gzip bytes. Main CSS is 63,618 / 13,455, up 819 gzip bytes.
+
+One instrumented journey at each width showed 2 connected contexts at Home, 3 at Work and 5 after Expertise, retained on return. The detached probe was released. Card and Silk still submitted 7 calls / 10,518 triangles and 1 / 2 respectively in sampled frames. The first desktop Expertise visit included a 1,276ms long task. Deferral reduces startup work but can still interrupt that first visit. Profile that transition and the card environment separately before changing quality. These are simulated and local Chromium results. No field, Safari or physical phone measurements.
