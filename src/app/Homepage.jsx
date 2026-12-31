@@ -21,6 +21,7 @@ const Homepage = () => {
       document.getElementById('showcase-explore')?.focus({ preventScroll: true });
       return;
     }
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Scroll smoothly to section based on hash (e.g. #about)
     if (location.hash) {
       const section = document.getElementById(location.hash.slice(1));
@@ -30,13 +31,12 @@ const Homepage = () => {
             section.setAttribute('tabindex', '-1');
             section.focus({ preventScroll: true });
           }
-          const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           section.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
         }, 60);
         return () => clearTimeout(timer);
       }
     } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
     }
   }, [location, showcaseReturn]);
 

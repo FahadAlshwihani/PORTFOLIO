@@ -1,12 +1,44 @@
 :root {
-  --bg: #000000;
-  --glass: rgba(255,255,255,0.04);
-  --accent: #00ffd5;
-  --muted: #99a0a6;
-  --card: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(48, 48, 48, 0.34));
-}
+  /* Keep black at the existing cinematic seams. */
+  --bg: #000;
+  --surface-page: #080709;
+  --surface-reading: #0c0a12;
+  --surface-panel: #15101c;
+  --surface-raised: #292034;
+  --light-violet: #594174;
+  --light-silk: #3d1a6e;
+  --ink-primary: #f3eefb;
+  --ink-secondary: #c8b5e3;
+  --ink-action: #d1b6fa;
+  --muted: var(--ink-secondary);
+  --focus: #ecd8ff;
+  --edge-control: #9473ba;
+  --edge-divider: #41364d;
+  --action-face: #181121;
+  --action-depth: #49335f;
+  --action-hover-depth: #60477d;
+  --shadow-action: 4px 4px;
+  --shadow-hover: 5px 5px;
+  --shadow-pressed: 1px 1px;
 
-:root {
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  --motion-press: 120ms;
+  --motion-state: 180ms;
+  --motion-enter: 280ms;
+  --motion-chapter: 500ms;
+  --motion-step: 50ms;
+  --motion-offset: var(--space-4);
+  --ease-action: ease-out;
+  --ease-chapter: ease;
 
   /* Fonts ------------------------------------------------ */
 
@@ -91,6 +123,9 @@
   --lh-tight: .82;
   --lh-heading: .95;
   --lh-body: 1.6;
+  --lh-label: 1.5;
+  --size-command: .8125rem;
+  --size-label: 1rem;
 
 
   /* ===========================================================
@@ -115,4 +150,20 @@
   --page-content-width: min(92vw, 137.5rem);
   --page-content-gutter: clamp(2.25rem, 3.2vw, 5rem);
 
+}
+
+:root:lang(ar) {
+  --lh-body: 1.8;
+  --lh-label: 1.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 0ms;
+    --motion-state: 0ms;
+    --motion-enter: 0ms;
+    --motion-chapter: 0ms;
+    --motion-step: 0ms;
+    --motion-offset: 0px;
+  }
 }

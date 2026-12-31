@@ -330,6 +330,13 @@
   }
 }
 
+.experience-chapter:not(.reveal-ready) :is(.experience-year, .experience-range,
+  .experience-logo, .experience-company, .experience-role, .experience-description-line, .experience-chip) {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
 /* ── Element styling ──────────────────────────────────────── */
 
 .experience-logo {
@@ -563,3 +570,8 @@
     max-width: none;
   }
 }
+
+.experience-eyebrow:lang(ar),
+.experience-range:lang(ar),
+.experience-company-mark:lang(ar),
+.experience-chip:lang(ar) { letter-spacing: normal; }

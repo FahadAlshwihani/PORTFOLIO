@@ -220,7 +220,7 @@
   font-weight: 600;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, .4);
+  color: var(--ink-secondary);
 }
 
 .project-case-architecture-value {
@@ -368,7 +368,7 @@ a.project-case-link:focus-visible {
 }
 
 .project-case-link--locked {
-  color: rgba(255, 255, 255, .4);
+  color: var(--ink-secondary);
   cursor: default;
 }
 
@@ -402,7 +402,7 @@ a.project-case-link:focus-visible {
   }
 }
 
-.project-case-page { background: #0c0a12; min-block-size: 100svh; color: white; }
+.project-case-page { background: var(--surface-reading); min-block-size: 100svh; color: white; }
 .project-case { padding-block-start: max(6rem, calc(env(safe-area-inset-top) + 5rem)); }
 .project-case-header { padding: 0; }
 .project-case-title { font-size: clamp(2.9rem, 8vw, 7rem); line-height: 1.1; letter-spacing: normal; overflow-wrap: anywhere; }
@@ -633,3 +633,9 @@ a.project-case-link:focus-visible {
   .project-case-body { grid-template-columns: minmax(0, 1fr); }
   .project-case-support { border-inline-start: 0; padding-inline-start: 0; }
 }
+
+.project-case-badge:lang(ar),
+.project-case-info-label:lang(ar),
+.project-case-heading:lang(ar),
+.project-case-architecture-label:lang(ar),
+.project-case-chip:lang(ar) { letter-spacing: normal; }

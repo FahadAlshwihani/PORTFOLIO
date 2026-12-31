@@ -6,7 +6,7 @@
 
 *{box-sizing:border-box}
 .arabic-canonical{user-select:none}
-html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
 /* Standard accessible-hiding pattern (WebAIM/Bootstrap/Tailwind "sr-only"):
    content stays in the accessibility tree and is crawlable, but occupies

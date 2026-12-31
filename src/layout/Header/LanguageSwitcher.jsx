@@ -14,6 +14,7 @@ export default function LanguageSwitcher() {
     i18n.changeLanguage(isArabic ? "en" : "ar");
   };
 
+  const target = isArabic ? "EN" : "AR";
   const targetLabel = isArabic ? t("navigation.switchToEnglish") : t("navigation.switchToArabic");
 
   return (
@@ -22,10 +23,10 @@ export default function LanguageSwitcher() {
       className="lang-switch"
       dir="ltr"
       onClick={toggleLanguage}
-      aria-label={`${t("navigation.language")} — ${targetLabel}`}
+      aria-label={`$LANG ↳ ${target} — ${targetLabel}`}
     >
       <span className="lang-switch-tag">$LANG</span>
-      <span className="lang-switch-value">↳ {isArabic ? "EN" : "AR"}</span>
+      <span className="lang-switch-value">↳ {target}</span>
     </button>
   );
 }

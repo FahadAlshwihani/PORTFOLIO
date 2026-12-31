@@ -280,3 +280,7 @@
 .profile-core-tools dd { margin: .2rem 0 0; }
 .profile-core-tools ul { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; margin: 0; padding: 0; }
 .profile-core-tools li { max-inline-size: 100%; padding: .22rem .45rem; border: 1px solid #584568; background: #181121; color: #eee3fa; font: .76rem/1.5 var(--font-content); overflow-wrap: anywhere; }
+
+.profile-eyebrow:lang(ar),
+.profile-lede:lang(ar),
+.profile-meta-label:lang(ar) { letter-spacing: normal; }

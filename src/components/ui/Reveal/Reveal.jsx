@@ -37,7 +37,7 @@ export default function Reveal({
   // Presets bring their own `reveal`/`reveal--*` classes and built-in CSS.
   // Without a preset, this only adds the visibility toggle to the caller's
   // hand-authored section animation.
-  const classes = [preset ? 'reveal' : '', preset ? `reveal--${preset}` : '', chapter && 'reveal-chapter', chapter && ready && 'reveal-ready', className, visible ? 'is-visible' : '']
+  const classes = [preset ? 'reveal' : '', preset ? `reveal--${preset}` : '', chapter && 'reveal-chapter', ready && 'reveal-ready', className, visible ? 'is-visible' : '']
     .filter(Boolean)
     .join(' ');
 

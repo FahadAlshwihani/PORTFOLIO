@@ -36,6 +36,17 @@ test('once reveals stay complete and stop observing after their first entrance',
   expect(element).toHaveClass('is-visible');
 });
 
+test('custom timelines and presets wait for an observer report before hiding content', () => {
+  const { container } = render(<><Reveal className="experience-chapter" /><Reveal preset="paragraph" /></>);
+  const observer = observers[0];
+  for (const element of container.children) {
+    expect(element).not.toHaveClass('reveal-ready');
+    act(() => observer.callback([{ target: element, isIntersecting: false }]));
+    expect(element).toHaveClass('reveal-ready');
+    expect(element).not.toHaveClass('is-visible');
+  }
+});
+
 test('standard reveals remain reversible', () => {
   const { container } = render(<Reveal threshold={0.3}>Project title</Reveal>);
   const element = container.firstChild;

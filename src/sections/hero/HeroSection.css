@@ -9,7 +9,7 @@
   --hero-card-height: min(44svh, 96vw, 34rem);
   --hero-card-bottom: clamp(.8rem, 2svh, 1.65rem);
   padding-block-end: max(clamp(1.75rem, 4svh, 3.5rem), env(safe-area-inset-bottom));
-  color: #f3eefb;
+  color: var(--ink-primary);
 }
 .identity-hero-stage { display: grid; min-block-size: calc(max(4.5rem, env(safe-area-inset-top)) + var(--hero-card-height) + var(--hero-card-bottom)); min-inline-size: 0; padding-block-end: var(--hero-card-bottom); }
 .identity-hero-stage .lanyard-wrapper { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
@@ -32,20 +32,20 @@
   position: relative; padding: .78rem 2.25rem .78rem .85rem; padding-inline: .85rem 2.25rem;
   text-align: start; font: 400 .86rem/1.5 var(--font-content);
 }
-.hero-path code { justify-self: start; font: 500 .75rem/1.5 var(--font-mono); color: #d1b6fa; }
+.hero-path code { justify-self: start; font: 500 .75rem/1.5 var(--font-mono); color: var(--ink-action); }
 .hero-path-title { font: 600 1rem/1.45 var(--font-heading); }
 .hero-path-summary { color: #d9cbe7; }
 .hero-path:lang(ar) :is(.hero-path-title,.hero-path-summary) { line-height: 1.65; }
-.hero-path-arrow { position: absolute; inset-inline-end: .8rem; inset-block-start: calc(50% - 8px); color: #d1b6fa; }
+.hero-path-arrow { position: absolute; inset-inline-end: .8rem; inset-block-start: calc(50% - 8px); color: var(--ink-action); }
 @container (max-width: 39rem) {
   .hero-paths ul { grid-template-columns: 1fr; max-inline-size: 30rem; margin-inline: auto; gap: .65rem; }
   .hero-path { padding-block: .48rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-paths h2, .hero-paths li { animation: hero-path-in 280ms ease-out both; }
+  .hero-paths h2, .hero-paths li { animation: hero-path-in var(--motion-enter) var(--ease-action) both; }
   .hero-paths li:nth-child(1) { animation-delay: 55ms; }
-  .hero-paths li:nth-child(2) { animation-delay: 105ms; }
-  .hero-paths li:nth-child(3) { animation-delay: 155ms; }
+  .hero-paths li:nth-child(2) { animation-delay: calc(55ms + var(--motion-step)); }
+  .hero-paths li:nth-child(3) { animation-delay: calc(55ms + 2 * var(--motion-step)); }
   .hero-paths:focus-within li { animation: none; }
   @keyframes hero-path-in { from { opacity: .5; transform: translateY(5px); } }
 }

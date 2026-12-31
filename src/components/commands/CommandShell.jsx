@@ -12,10 +12,11 @@ export function CommandTrigger({ labelled = false, menu = false }) {
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   return <CommandContext.Consumer>{open => (
     <button type="button" className="command-trigger" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-      aria-label={menu ? `${t('navigation.menu')} — ${t('commands.title')}` : t('commands.title')} title={t('commands.title')} onClick={open}>
+      aria-label={menu ? undefined : t('commands.title')} title={t('commands.title')} onClick={open}>
       <code dir="ltr" aria-hidden="true">&gt;_</code>
       {(menu || labelled) && <span><ArabicDisplay>{t(menu ? 'navigation.menu' : 'commands.title')}</ArabicDisplay></span>}
-      {!labelled && <kbd className="command-shortcut" dir="ltr" aria-hidden="true">{shortcut}</kbd>}
+      {!labelled && <kbd className="command-shortcut" dir="ltr">{shortcut}</kbd>}
+      {menu && <span className="visually-hidden"> — {t('commands.title')}</span>}
     </button>
   )}</CommandContext.Consumer>;
 }
