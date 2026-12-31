@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FYAA • Engineering OS • Phase 00</title>
+<!-- base -->
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+:root {
+  color-scheme: dark;
+  --base:#080709; --panel:#15101c; --raised:#292034; --text:#f3eefb;
+  --soft:#c8b5e3; --line:#41364d; --key:#d1b6fa; --press:#49335f;
+  background:var(--base); color:var(--text);
+  font: 400 16px/1.55 "Thmanyah Sans",sans-serif;
+}
+* {box-sizing:border-box}
+body,h1,h2,p {margin:0}
+body {background:radial-gradient(ellipse 65% 320px at 78% 0,#27173977,transparent);min-height:100vh}
+.wrap {width:min(92%,1250px);margin-inline:auto;padding-bottom:4rem}
+header,nav,.head,.label,.switch,.strip {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header,.head,.strip {justify-content:space-between}
+header {padding:1rem 0;border-bottom:1px solid var(--line)}
+nav {gap:.4rem}
+bdi,small,.number {font:500 .8rem/1.4 "JetBrains Mono",monospace; font-variant-numeric:tabular-nums}
+small,.number {color:var(--soft)}
+bdi {direction:ltr}
+h1,h2 {font:500 clamp(2.1rem,5vw,4.6rem)/1.09 "Thmanyah Display",serif;text-wrap:balance}
+h2 {font-size:clamp(1.65rem,3.3vw,3rem)}
+:lang(ar):is(h1,h2) {line-height:1.45}
+p {font:400 1.12rem/1.55 "Thmanyah Serif",serif;color:#e0d6eb;max-width:55ch}
+p:lang(ar) {line-height:1.85}
+.head {padding:clamp(1.6rem,4vw,3.4rem) 0 2rem;align-items:end}
+.label {color:var(--soft);margin-bottom:.7rem}
+button,a,select {color:inherit;background:none;text-decoration:none;font:inherit;cursor:pointer;min-block-size:44px;border:0;text-align:start}
+button,select {padding:.55rem .85rem}
+select {background:var(--panel);max-width:100%;border:1px solid #9473ba}
+button:hover,a:hover {color:var(--key)}
+button[aria-pressed=true] {background:var(--raised);box-shadow:inset 0 -2px var(--key)}
+:focus-visible {outline:2px solid #ecd8ff;outline-offset:3px}
+.action {display:inline-flex;align-items:center;gap:1rem;padding:.6rem 1rem;background:#181121;border:1px solid #9473ba;box-shadow:4px 4px var(--press)}
+.action:hover {border-color:var(--key)}
+.action:active {translate:3px 3px;box-shadow:1px 1px var(--press)}
+.arrow {width:16px;fill:var(--key);flex:none}
+.arrow:dir(rtl) {scale:-1 1}
+.stage,.exhibit {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:clamp(1.5rem,4vw,4.5rem);align-items:start}
+.stage {border-top:1px solid var(--line);padding-top:1.5rem}
+.visual {background:radial-gradient(ellipse at center,var(--tint),transparent 78%),#100e14;display:grid;place-items:center;aspect-ratio:1.98;overflow:hidden}
+.visual img {display:block;width:79%;box-shadow:0 14px 28px #0008}
+.detail {display:grid;gap:.85rem;justify-items:start}
+.detail .visual {width:100%;margin-bottom:.45rem}
+.detail .label {margin:0;color:var(--ink)}
+.detail .action {margin:6px 0}
+.index {display:grid;gap:0;align-content:start}
+.row {border-bottom:1px solid var(--line);display:grid;grid-template-columns:2ch 1fr auto;gap:1.1rem;align-items:center;padding:.76rem .45rem;width:100%;line-height:1.4}
+.choice {display:grid;grid-template-columns:minmax(0,1fr) 46px}
+.choice a {display:grid;place-items:center;border-bottom:1px solid var(--line)}
+.choice a:hover {background:var(--raised)}
+.row>span {overflow-wrap:anywhere}
+.row:hover,.row:focus-visible {background:#191421}
+.row[aria-pressed=true] {box-shadow:inset 3px 0 var(--key);background:linear-gradient(100deg,#30223e,#130e19)}
+.row[aria-pressed=true]:dir(rtl) {box-shadow:inset -3px 0 var(--key)}
+.stage section .strip {margin-block:.1rem 1rem;color:var(--soft)}
+.support {display:grid;gap:1.5rem}
+.support a {display:grid;gap:.45rem}
+.support strong {font-size:1.35rem}
+.support .visual {aspect-ratio:2.6}
+.support img {width:59%}
+.archive {margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem}
+.archive .index {grid-template-columns:1fr 1fr;column-gap:2rem}
+.sequence {max-width:61rem;margin:auto}
+.sequence article {padding-block:2rem 4.5rem;border-bottom:1px solid var(--line)}
+.sequence .visual {order:2;margin-top:.8rem}
+.sequence p,.sequence .action {order:3}
+.notes {border-top:1px solid var(--line);padding-top:1rem;margin-top:3rem;color:var(--soft);font-size:.92rem}
+.plate {background:radial-gradient(ellipse,#35284888,transparent 68%),linear-gradient(#100e15,#0c0a12);min-width:0}
+.plate svg {width:100%;display:block}
+.plate .strip {padding:1rem;border-block:1px solid var(--line)}
+.explain {display:grid;gap:1rem;justify-items:start}
+.explain .index {width:100%}
+.explain h2 {font-size:clamp(1.7rem,2.5vw,2.4rem)}
+.swatches {display:grid;grid-template-columns:repeat(6,1fr);margin-block:1.4rem 3rem}
+.swatches div {padding:.8rem .4rem;border-top:5rem solid var(--swatch)}
+.swatches bdi {display:block;color:var(--soft);padding-top:.4rem}
+.sample {margin:1.5rem 0;display:grid;gap:1.4rem}
+@media(prefers-reduced-motion:no-preference){
+  .action,.row {transition:background-color 120ms ease-out,translate 120ms ease-out,box-shadow 120ms ease-out}
+  .detail img {animation:settle 220ms ease-out}
+  @keyframes settle {from {opacity:.65;translate:0 6px}}
+}
+@media(max-width:900px){
+  .stage,.exhibit {grid-template-columns:1fr}
+  .support {grid-template-columns:repeat(2,1fr)}
+  .support .visual {aspect-ratio:1.8}
+  .support img,.visual img {width:88%}
+  .swatches {grid-template-columns:repeat(3,1fr)}
+  .archive .index {grid-template-columns:1fr}
+  .head {padding-block:1.6rem 1rem}
+  header {gap:.7rem}
+  nav {order:3;flex-basis:100%;border-top:1px solid var(--line);padding-top:.55rem;gap:.2rem}
+  nav button {padding:.5rem;font-size:.92rem}
+  .detail {gap:.6rem}
+  .detail p {font-size:1rem}
+  .row {font-size:.94rem;gap:.75rem}
+}
+@media(max-width:480px){
+  nav {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  nav button {grid-column:span 2;text-align:center;padding-inline:.1rem}
+  nav button:nth-child(n+4) {grid-column:span 3}
+  .support {grid-template-columns:1fr}
+  .swatches {grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <bdi>FYAA ↳ 00 / STUDIES</bdi>
+  <nav aria-label="Studies"></nav>
+  <button id="language" type="button" class="action"></button>
+</header>
+<main>Run preview.cjs to open this study with the current project data.</main>
+</div>
+<script>
+const data = /* data */ null;
+const main = document.querySelector('main');
+const nav = document.querySelector('nav');
+const language = document.querySelector('#language');
+let ar = false, mode = 2, selected = 0, capability = 2;
+const t = (en, arabic) => ar ? arabic : en;
+const copy = () => ar ? data.ar : data.en;
+const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const number = n => String(n+1).padStart(2,'0');
+const arrow = '<svg class="arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 1h2v2h2v2h1v2h-1v2H9v2H7V9h2V7H1V5h8V3H7z"/></svg>';
+const categories = [
+  ['Recruitment & rentals','التوظيف والتأجير'],['Legal publishing','النشر القانوني'],
+  ['Rehabilitation','التأهيل'],['Shared expenses','المصاريف المشتركة'],
+  ['Tournament management','إدارة البطولات'],['Education','التعليم'],
+  ['Tourism','السياحة'],['Content management','إدارة المحتوى'],
+  ['Corporate services','خدمات الشركات'],['Link hub','صفحة الروابط']
+];
+const colors = ['a9d7be','e5cbb0','b1c5f4','c6c4fb','9dd9ed','c7c4ef','efc2a8','eac2a5','ddbae9','ebc1e3'];
+function projectLink(i) {
+  return 'http://127.0.0.1:3000/projects/'+encodeURIComponent(copy().items[i].slug);
+}
+function visual(i) {
+  return `<div class="visual" style="--tint:#${colors[i]}50"><img alt="" src="assets/images/projects/${encodeURIComponent(copy().items[i].slug)}/preview.webp"></div>`;
+}
+function detail(i) {
+  const item = copy().items[i];
+  return `<article class="detail" id="work-${i}" style="--ink:#${colors[i]}">
+    ${visual(i)}<div class="label"><bdi>${number(i)} / 10</bdi> ${t(...categories[i])}</div>
+    <h2>${esc(item.title)}</h2><p>${esc(item.subtitle)}</p>
+    <a class="action" href="${projectLink(i)}">${esc(copy().explore)} ${arrow}</a>
+  </article>`;
+}
+function index(interactive) {
+  return `<div class="index">${copy().items.map((item,i)=>{
+    const body = `<bdi class="number">${number(i)}</bdi><span>${esc(item.title)}</span>${arrow}`;
+    return interactive ? `<div class="choice"><button class="row" data-work="${i}" aria-pressed="${i===selected}"><bdi class="number">${number(i)}</bdi><span>${esc(item.title)}</span></button>
+      <a aria-label="${esc(copy().explore)} · ${esc(item.title)}" href="${projectLink(i)}">${arrow}</a></div>`
+      : `<a class="row" href="${projectLink(i)}">${body}</a>`;
+  }).join('')}</div>`;
+}
+function heading(title, aside='') {
+  return `<div class="head"><h1>${title}</h1>${aside}</div>`;
+}
+function work() {
+  const title = t('Selected work','أعمال مختارة');
+  const archive = t('All projects','كل المشاريع');
+  if(mode===0) return heading(title,`<button class="action" data-jump="archive">${archive} (10) ${arrow}</button>`)
+    + `<div class="stage">${detail(0)}<div class="support">${[1,4].map(i=>`<a href="${projectLink(i)}">${visual(i)}<strong>${esc(copy().items[i].title)}</strong><span>${t(...categories[i])}</span></a>`).join('')}</div></div>
+    <section id="archive" class="archive" tabindex="-1"><h2>${archive}</h2>${index(false)}</section>`;
+  if(mode===1) return heading(title,`<select aria-label="${archive}"><option value="">${archive} (10)</option>${copy().items.map((v,i)=>`<option value="${i}">${number(i)} / ${esc(v.title)}</option>`).join('')}</select>`)
+    + `<div class="sequence">${copy().items.map((_,i)=>detail(i)).join('')}</div>`;
+  return heading(title,`<small dir="ltr">./projects &nbsp; [10]</small>`)
+    + `<div class="stage"><div id="display" aria-live="polite">${detail(selected)}</div>
+    <section><div class="strip"><strong>${archive}</strong><bdi>${number(selected)} / 10</bdi></div>${index(true)}</section></div>`;
+}
+// Flat composition sketch. Four independent instruments sit on a common desk.
+function model(i,x,y) {
+  const active = i===capability;
+  const tint = active ? '#d1b6fa' : '#afa3bf';
+  const icon = [
+    '<rect x="-47" y="-43" width="94" height="65" rx="3" fill="#16141e"/><path d="M-41-31H41M-41-22H-18V14H-41ZM-10-18H30M-10-10H18M-10 4H36M0 22V32M-25 33H25"/>',
+    [-16,0,16].map(d=>`<g transform="translate(0 ${d})"><path d="M-40-11v14a40 13 0 0 0 80 0v-14" fill="#292739"/><ellipse cy="-11" rx="40" ry="13" fill="#474258"/></g>`).join(''),
+    [-32,-12,8,28].map(d=>`<g transform="translate(0 ${d})"><rect x="-46" y="-8" width="92" height="16" fill="#1d1c25"/><path d="M-38 0h8m4 0h8m4 0h8"/><circle cx="34" r="2" fill="#a0c9ad"/></g>`).join(''),
+    '<path d="M-52 0h32M0-20V-30H42M0 20V30H42M0-20L20 0L0 20L-20 0Z"/><rect x="38" y="-37" width="14" height="14"/><rect x="38" y="23" width="14" height="14"/><circle cx="-33" r="4" fill="#e4d2ff"/>'
+  ][i];
+  return `<g transform="translate(${x} ${y})">
+    <path d="M-100 0v12l100 54 100-54V0" fill="#383540"/>
+    <path d="M0 54v12l100-54V0" fill="#16151a"/>
+    <path d="M0-54L100 0 0 54-100 0Z" fill="url(#metal)" stroke="${tint}" stroke-width="${active?3:1}"/>
+    <g transform="translate(0 -19)" fill="none" stroke="${tint}" stroke-width="2">${icon}</g>
+    <text x="0" y="91" text-anchor="middle" stroke="#100e15" stroke-width="5" paint-order="stroke" font-family="monospace" font-size="18" fill="${tint}">${number(i)}</text>
+  </g>`;
+}
+function exhibit() {
+  const labels=['web','backend','deployment','business'].map(id=>copy().capabilities[id]);
+  const chosen=labels[capability], evidence=capability===3?1:0;
+  return heading(copy().capabilities.title,'<bdi>./skills</bdi>')+
+    `<div class="exhibit"><div class="plate"><div class="strip"><bdi>FYAA / SYS</bdi>${t('Capability study','دراسة مجالات الخبرة')}</div>
+    <svg viewBox="0 0 660 460" aria-hidden="true" direction="ltr">
+    <defs><linearGradient id="metal" x2=".9" y2="1"><stop stop-color="#56535f"/><stop offset="1" stop-color="#282430"/></linearGradient></defs>
+    <g fill="none" stroke="#53485e" stroke-dasharray="3 6"><path d="M50 215L330 63 610 215 330 367Z"/><path d="M50 215H610M330 63V367"/></g>
+    ${model(0,330,95)}${model(1,155,210)}${model(2,505,210)}${model(3,330,344)}
+    </svg><div class="strip"><small dir="ltr">${number(capability)} / 04</small>${t('Separate examples, shared tools','أمثلة مستقلة وأدوات مشتركة')}</div></div>
+    <div class="explain"><div class="index">${labels.map(({title},i)=>`<button class="row" data-unit="${i}" aria-pressed="${i===capability}"><bdi class="number">${number(i)}</bdi><span>${esc(title)}</span></button>`).join('')}</div>
+    <h2>${esc(chosen.title)}</h2><p>${esc(chosen.description)}</p>
+    <a class="action" href="${projectLink(evidence)}">${esc(copy().items[evidence].title)} ${arrow}</a></div></div>`;
+}
+function system() {
+  return heading(t('Type & surfaces','الخطوط والأسطح'))+
+    `<div class="swatches">${Object.entries({base:'080709',panel:'15101c',raised:'292034',press:'49335f',key:'d1b6fa',text:'f3eefb'}).map(([name,hex])=>`<div style="--swatch:#${hex}"><bdi>${name}</bdi><bdi>#${hex}</bdi></div>`).join('')}</div>
+    <div class="stage">${['en','ar'].map(lang=>`<div class="sample" lang="${lang}" dir="${lang==='en'?'ltr':'rtl'}"><bdi>./projects/aarc</bdi><h2>${esc(data[lang].items[0].title)}</h2><p>${esc(data[lang].items[0].subtitle)}</p>
+    <div><a class="action" href="${projectLink(0)}">${esc(data[lang].explore)} ${arrow}</a></div></div>`).join('')}</div>`;
+}
+function render() {
+  document.documentElement.lang=t('en','ar');
+  document.documentElement.dir=t('ltr','rtl');
+  nav.setAttribute('aria-label', t('Studies','التصوّرات'));
+  language.textContent=t('العربية','English');
+  language.lang=t('ar','en');
+  const views=t(['A · Gallery','B · Sequence','C · Studio','Exhibit','System'],['A · المعرض','B · التسلسل','C · الاستوديو','المجسّم','النظام']);
+  nav.innerHTML=views.map((name,i)=>`<button data-mode="${i}" aria-pressed="${i===mode}">${name}</button>`).join('');
+  main.innerHTML=(mode<3?work():mode===3?exhibit():system())+
+    `<div class="notes">${t('Local study · Project links open the development site on port 3000.','تصوّر محلي · تفتح روابط المشاريع موقع التطوير على المنفذ 3000.')}</div>`;
+}
+language.onclick=()=>{ar=!ar;render()};
+nav.onclick=e=>{
+  if(e.target.dataset.mode===undefined) return;
+  mode=Number(e.target.dataset.mode);
+  render();
+  nav.children[mode].focus({preventScroll:true});
+};
+main.onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn) return;
+  const d=btn.dataset;
+  if(d.jump) return document.getElementById(d.jump).focus();
+  if(d.work!==undefined) {
+    selected=Number(d.work);
+    const display=document.getElementById('display');
+    display.innerHTML=detail(selected);
+    main.querySelector('.strip bdi').textContent=number(selected)+' / 10';
+    main.querySelectorAll('[data-work]').forEach(el=>el.setAttribute('aria-pressed',String(el===btn)));
+    if(matchMedia('(max-width:900px)').matches) {
+      display.tabIndex=-1;
+      display.focus({preventScroll:true});
+      display.scrollIntoView({block:'start'});
+    }
+  } else if(d.unit!==undefined) {
+    capability=Number(d.unit);
+    render();
+    main.querySelector('[data-unit="'+capability+'"]').focus({preventScroll:true});
+    if(matchMedia('(max-width:900px)').matches) main.querySelector('.plate').scrollIntoView();
+  }
+};
+main.onchange=e=>{
+  if(e.target.tagName==='SELECT'&&e.target.value!=='') {
+    const item=document.getElementById('work-'+e.target.value);
+    item.tabIndex=-1;
+    item.focus({preventScroll:true});
+    item.scrollIntoView();
+    e.target.value='';
+  }
+};
+if(data)render();
+</script>
+</body>
+</html>

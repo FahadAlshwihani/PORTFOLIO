@@ -1,0 +1,33 @@
+# Implementation roadmap
+
+**Stop after Phase 00.** The following scopes are recommendations for owner review. The experiment stays on `feature/engineering-os`. No automatic progression. The baseline is pinned in [the audit](baseline.md). Compare each later phase against its immediate parent and the original controls where useful.
+
+## Phase 01 — proposed scope for the next authorization
+
+1. Inspect current styles, observer behavior and renderer initialization again. Start with a failing browser test for the [blank homepage](risks.md). Include a no-context return and a renderer constructor throw. Keep a separate focused reliability commit within the foundations phase if approved. Scope it to optional-renderer boundaries, static fallbacks, usable identity and safe cleanup. Both Silk and FaultyTerminal must be independently optional. No material or geometry changes.
+2. Define semantic aliases and documented values in the existing CSS system. Preserve current values for the first adoption slice. Demonstrate page/reading surfaces, secondary labels, pixel actions, focus rings and spacing in a limited set of consumers. Correct the measured architecture-label contrast, Arabic tracking and language-control label inconsistency. Keep the English and Arabic families and the existing weight files.
+3. Introduce shared press, state, reveal, stagger and reduced-motion tokens. Pilot PixelAction and Reveal without changing Hero physics, avatar expressions, route structure or the layout. Make all reveal paths fail visible and bypass on focus. Verify reduced-motion hash navigation. Do not retime the whole timeline before comparing early and settled samples.
+4. Compare the same clean production build before and after, with a focused experiment on closing shader startup only if explicitly included in the phase. Record context count and first paint with and without the renderer. Remove the experiment if the gain cannot be reproduced. Do not combine a late-load change with a shader redesign.
+
+**Exit evidence.** In both languages, a browser with GPU access disabled can read the identity, navigate, open the palette, reach Work and Contact, and load all ten cases. One failed effect cannot unmount siblings. Re-run the existing unit suite plus new failure and interaction tests, release browser checks, palette focus, keyboard navigation, reduced-motion and observer-failure tests. Capture the same four widths and measure contrast over real backgrounds. No additional runtime packages, renderer contexts, overflow or unexpected asset differences. Explain any bundle or timing regression before acceptance. Present visual deltas and stop for owner review.
+
+**Deferred.** No section reorder, new nav bar, showcase replacement, new service copy, logo collection, card artwork edit, camera changes, unified scene, deployment or framework migration.
+
+## Later decisions
+
+| Phase | Inspect first | Scope and acceptance evidence |
+| --- | --- | --- |
+| 02 · Physical identity | Current face artwork, fallbacks, solver, AA, environment and CPU trace | A/B one material or light at a time. Both faces and languages remain accurate. Record mouse drag/release, keyboard, tap, scroll, pinch, rapid resize and re-entry. Repeat cold CPU, frame, memory and disposal probes. Keep the original if readability, motion or hardware cost worsens. |
+| 03 · Work | LiquidDrag, project ID and route state, raw previews, case schema and return-focus trace | Compare index plus display to the current stage plus simple index. Test direct choice of all ten, long titles, RTL arrows, mobile discovery, keyboard, no GL, failed media, alias, sharing and browser history. Preserve stable CTA and case URLs. No change of factual claims. |
+| 04 · Engineering exhibit | Existing scenes, scissor bounds, materials, linked projects and motion tests | Compare one selectable workstation against the four-card control. Preserve diagrams and evidence. Exercise all mechanisms and extreme poses, hidden tab, loss/restore, reduced motion, pointer and touch. At most one exhibit context. Compare comprehension and cost before retiring the control. |
+| 05 · Information architecture | Destination registry, current hashes, palette, biography, tools, employment, AWS and contact | Test proposed sequence, four plain destinations, focus restoration and named Contact. Keep the header on mobile unless the alternative passes reach and clearance checks. Verify dates, public URLs, languages and draft encoding without sending. No new contact channel. |
+| 06 · Continuity | Full native scroll capture, masks, covered shader area, contrast at boundaries | Reconcile Silk, Work tint, studio light, editorial surfaces and closing field. One focal element at a time. Record reverse travel, instant jumps, inactive tab and motion opt-out. No new full-page graphics loop. |
+| 07 · Hardening | Final application diff, dependency tree, emitted files, headers, routes and privacy exposure | Repeat automated and manual accessibility, security, performance and release matrix. Check real iOS Safari, Android touch, browser zoom, keyboard and screen reader, hybrid input, slow network, memory cycles, source maps, staging rewrites, canonical metadata and actual HTTP statuses. Document unavailable checks. |
+| 08 · Release decision | Owner-reviewed candidate, exact SHA, production comparison, hosting and rollback plan | Produce release artifact and file list, compare against baseline and any staging evidence, record unresolved risks. Separate explicit owner approval for merge and production deployment. Verify live routes and rollback readiness only within that authorization. |
+
+## Common gate for every phase
+
+- Fetch and read the tracked diff, instructions and previous acceptance evidence before editing. Preserve work from outside the phase. Keep private material and temporary captures out of Git. Use the lockfile and check LFS media.
+- Record before/after evidence at 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900, EN and AR. Include the affected keyboard, pointer, touch, motion and failure paths. Save local artifacts under distinct phase runs. Use [repeatable performance conditions](performance.md).
+- Run focused tests, then `CI=true npm test -- --watchAll=false --runInBand` using the shell’s environment syntax, `npm run build` and `node scripts/verify-release.cjs --browser`. The browser harness needs Node 22+ and Chrome. Verify no lab content in release output. Document environment limitations and actual failures.
+- Review the staged file list and diff, commit by concern and fast-forward the remote feature branch only. Verify upstream equality. Present evidence and stop. No force push, production change or implicit owner approval.
