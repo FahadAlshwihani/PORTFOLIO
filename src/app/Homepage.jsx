@@ -6,7 +6,7 @@ import EndingScene from "../sections/contact/EndingScene";
 import About from "../sections/about/About";
 import Experience from "../sections/experience/Experience";
 import Projects from "../sections/projects/Projects";
-import { getShowcaseReturn } from "../sections/projects/projectNavigation";
+import { getShowcaseReturn, projectLinkId } from "../sections/projects/projectNavigation";
 import Skills from "../sections/skills/Skills";
 import Contact from "../sections/contact/Contact";
 import Footer from "../layout/Footer/Footer";
@@ -18,13 +18,15 @@ const Homepage = () => {
   useLayoutEffect(() => {
     if (showcaseReturn) {
       window.scrollTo({ top: showcaseReturn.top, behavior: 'instant' });
-      // Fragment traversal can reset focus after React's layout effects.
+      // Fragment traversal can start a smooth scroll to #projects after layout.
+      // Cancel it at the saved position before restoring keyboard focus.
       const frame = requestAnimationFrame(() => {
-        const link = document.getElementById('showcase-explore');
+        const link = document.getElementById(projectLinkId(showcaseReturn.slug));
         if (!link || document.activeElement !== document.body) return;
+        window.scrollTo({ top: showcaseReturn.top, behavior: 'instant' });
         link.focus({ preventScroll: true });
         const rect = link.getBoundingClientRect();
-        if (rect.top < 0 || rect.bottom > window.innerHeight) {
+        if (rect.bottom < 64 || rect.top >= window.innerHeight) {
           link.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
       });
@@ -33,10 +35,14 @@ const Homepage = () => {
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Scroll smoothly to section based on hash (e.g. #about)
     if (location.hash) {
-      const section = document.getElementById(location.hash.slice(1));
+      const target = location.hash === '#projects' && location.state?.project
+        ? projectLinkId(location.state.project) : location.hash.slice(1);
+      const section = document.getElementById(target);
       if (section) {
         const timer = setTimeout(() => {
-          if (location.state?.commandFocus) {
+          if (location.state?.project) {
+            section.focus({ preventScroll: true });
+          } else if (location.state?.commandFocus) {
             section.setAttribute('tabindex', '-1');
             section.focus({ preventScroll: true });
           }
@@ -60,7 +66,7 @@ const Homepage = () => {
         <HeroSection />
       </div>
       <section id="projects">
-        <Projects initialSlug={showcaseReturn?.slug} />
+        <Projects />
       </section>
       <section id="about">
         <About />

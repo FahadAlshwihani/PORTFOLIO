@@ -1,4 +1,3 @@
-const selectionKey = 'portfolio.project-selection';
 let returnPoint;
 
 export function rememberShowcaseScroll(key, top, slug) { returnPoint = { key, top, slug }; }
@@ -7,12 +6,4 @@ export function getShowcaseReturn(key) { return returnPoint?.key === key ? retur
 export const projectPath = (slug) => `/projects/${encodeURIComponent(slug)}`;
 export const wrapProjectIndex = (index, length) => ((index % length) + length) % length;
 
-export function rememberProject(slug) {
-  try { sessionStorage.setItem(selectionKey, slug); } catch { /* Storage can be disabled. */ }
-}
-
-export function selectedProjectIndex(projects, preferred) {
-  let saved;
-  try { saved = sessionStorage.getItem(selectionKey); } catch { /* Use the first project. */ }
-  return Math.max(0, projects.findIndex(({ slug }) => slug === (preferred || saved)));
-}
+export const projectLinkId = slug => `work-${slug}`;

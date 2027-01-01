@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
 import EngineeringStudy from './EngineeringStudy';
 import { getProjectMedia, getProjectImageAlt } from './projectMedia';
-import { projectPath, rememberProject, wrapProjectIndex } from './projectNavigation';
+import { projectPath, wrapProjectIndex } from './projectNavigation';
 import { portfolioOrigin } from '../../app/professionalProfile';
 import { tryCopyPublicLink } from '../../app/publicClipboard';
 import './Projects.css';
@@ -334,7 +334,6 @@ export default function ProjectCasePage() {
 
   useLayoutEffect(() => {
     if (index < 0) return;
-    rememberProject(slug);
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.getElementById('project-case-title')?.focus({ preventScroll: true });
   }, [slug, index]);

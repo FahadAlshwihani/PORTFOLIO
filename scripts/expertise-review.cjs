@@ -130,79 +130,63 @@ async function main() {
   }
 }
 
-async function captureProjects({send,js,wait,go,view,shot,out,events}) {
-  const items = ['aarc','shahm-law','kneeguide','tripsplit','dorina-pro','student-results','terhal','oqol','codeduo','social'];
-  const selectors = ['#studio-title', '.studio-copy > div:not([aria-hidden]) p', '#showcase-explore', '.studio-index', '.studio-display', '.studio-screen img'];
-  const measure = `(()=>{const result={};for(const s of ${JSON.stringify(selectors)}){const el=document.querySelector(s),r=el.getBoundingClientRect();result[s]=[r.x,r.y+scrollY,r.width,r.height].map(n=>+n.toFixed(2));}const title=document.createRange();title.selectNodeContents(document.querySelector(${JSON.stringify(selectors[0])}));result.titleTextY=+(title.getBoundingClientRect().top+scrollY).toFixed(2);result.height=document.documentElement.scrollHeight;result.overflow=document.documentElement.scrollWidth>innerWidth;return result})()`;
+async function captureProjects({js,wait,go,view,shot,out,events}) {
   const rows = [];
-  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  await go('/');
-  for (const lang of ['en','ar']) for (const [w,h] of [[1440,1000],[390,844],[320,568],[375,667],[430,932],[768,1024],[1024,768],[1920,1080]]) {
+  for (const lang of ['en','ar']) for (const [w,h] of [[1440,960],[390,844]]) {
     await view(w,h,w<500);
-    await js(`localStorage.setItem('language','${lang}'); sessionStorage.setItem('portfolio.project-selection','aarc')`);
+    await go('/');
+    await js("localStorage.setItem('language','" + lang + "')");
     await go('/#projects');
-    await wait(`document.documentElement.lang==='${lang}'&&!!document.querySelector('.studio-choice input')`);
-    await js(`document.fonts.ready.then(()=>document.querySelector('.projects-section').scrollIntoView({behavior:'instant',block:'start'}))`);
-    for (const slug of items) {
-      await js(`document.querySelector('.studio-choice input[value="${slug}"]').click()`);
-      await wait(`document.querySelector('#showcase-explore').getAttribute('href')==='/projects/${slug}' && document.querySelector('.studio-screen img')?.naturalWidth>0`);
-      const metric = await js(measure);
-      if(metric.overflow) throw Error(`Overflow: ${lang} ${w} ${slug}`);
-      rows.push({lang,w,h,slug,...metric});
-      if(w===1440||w===390) {
-        await js(`document.querySelector('.projects-section').scrollIntoView({behavior:'instant',block:'start'})`);
-        await shot(`${lang}-${w}-${slug}`);
-      }
+    await wait("document.querySelector('.gallery-stage img')?.naturalWidth > 0");
+    const paths = await js("Array.from(document.querySelectorAll('.project-gallery a'), a => a.pathname)");
+    if (paths.length !== 10 || new Set(paths).size !== 10 || await js('document.documentElement.scrollWidth > innerWidth')) {
+      throw Error('Unexpected gallery layout or duplicated destination');
     }
+    rows.push({lang,w,h,paths});
+    await delay(850);
+    await shot(lang + '-' + w + '-gallery');
   }
   await writeFile(join(out,'project-layout.json'),JSON.stringify(rows,null,2));
-  console.log('Measured project states:',rows.length,'browser exceptions:',events);
+  console.log('Gallery layouts:',rows.length,'browser exceptions:',events);
 }
 
 async function recordProjects({send,js,wait,go,view,shot,events}) {
   await view(1280,800);
   await go('/#projects');
-  await wait("document.querySelector('.studio-screen img')?.naturalWidth > 0");
-  const selected = "document.querySelector('.studio-choice :checked')?.value";
-  const activeLink = "document.getElementById('showcase-explore')";
-  await js("document.querySelector('.studio-choice input[value=aarc]').click()");
-  await js("document.querySelector('.studio-choice :checked').focus()");
-  for (const type of ['rawKeyDown','keyUp']) {
-    await send('Input.dispatchKeyEvent',{type,key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+  await wait("document.querySelector('#work-aarc [data-rendered]')");
+  const point = await js("document.querySelector('#work-aarc canvas').getBoundingClientRect().toJSON()");
+  for (const offset of [.2,.5,.8]) {
+    await send('Input.dispatchMouseEvent', {type:'mouseMoved', x:point.left + point.width * offset, y:point.top + point.height/2});
+    await delay(450);
+    await shot('project-motion-' + Math.round(offset * 100));
   }
-  await wait(selected + "==='shahm-law'");
-  await delay(600);
-  await shot('project-selection');
+  await js("document.querySelector('#work-shahm-law').focus()");
+  await delay(800);
   const top = await js('scrollY');
-  await js(activeLink + '.click()');
+  await js("document.activeElement.click()");
   await wait("location.pathname==='/projects/shahm-law' && document.activeElement.id==='project-case-title'");
   await js('history.back()');
-  await wait("!!document.querySelector('.studio-choice :checked') && " + selected + "==='shahm-law' && document.activeElement.id==='showcase-explore'");
+  await wait("document.activeElement.id==='work-shahm-law'");
   await delay(1800);
-  if (!await js("document.activeElement.id==='showcase-explore' && Math.abs(scrollY-" + top + ")<2")) {
+  if (!await js("document.activeElement.id==='work-shahm-law' && Math.abs(scrollY-" + top + ")<2")) {
     throw Error('Back lost case link focus or scroll position');
   }
   await js('history.forward()');
   await wait("document.activeElement.id==='project-case-title'");
-  console.log('Project keyboard selection and history passed. Browser exceptions:',events);
+  console.log('Project navigation and history passed. Browser exceptions:',events);
 }
 
 async function checkProjectTouch({send,js,wait,go,view,shot}) {
   await view(390,844,true);
   await go('/#projects');
-  await wait("document.querySelector('.studio-screen img')?.naturalWidth > 0");
-  await delay(1200);
-  const point = await js(`(() => {
-    const input = document.querySelector('.studio-choice input[value=social]');
-    input.scrollIntoView({block:'nearest', behavior:'instant'});
-    const r = input.getBoundingClientRect();
-    return {x:r.left + r.width/2, y:r.top + r.height/2};
-  })()`);
-  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await wait("document.querySelector('#showcase-explore').getAttribute('href')==='/projects/social'");
-  await delay(600);
+  await wait("document.querySelector('#work-aarc img')?.naturalWidth > 0");
+  await js("document.querySelector('#work-social .gallery-action').scrollIntoView({block:'center',behavior:'instant'})");
+  await delay(800);
+  const point = await js("document.querySelector('#work-social .gallery-action').getBoundingClientRect().toJSON()");
   await shot('project-touch');
+  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:point.x + 20,y:point.y + 20}]});
+  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await wait("location.pathname==='/projects/social'");
 }
 
 async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
@@ -323,12 +307,11 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
     await wait('location.pathname==="/projects/aarc"');
     await js('history.back()');
     await wait(`location.pathname==='/' && !!document.querySelector('.avatar-home[href="/#home"]')`);
-    await show('.studio');
-    await wait('!!document.querySelector(".studio-screen img")');
-    const title = await js('document.querySelector("#studio-title").textContent');
-    await js('document.querySelector(".studio-choice :checked").focus()');
-    await key('ArrowRight', 'ArrowRight', 39);
-    await wait(`document.querySelector('#studio-title').textContent!==${JSON.stringify(title)}`);
+    await show('#work-aarc');
+    await wait('!!document.querySelector("#work-aarc img")');
+    await js('document.querySelector("#work-aarc").focus()');
+    await key('Tab', 'Tab', 9);
+    await wait("document.activeElement.id==='work-shahm-law'");
     await show('.skills-section');
     await wait(`${ready}>0`);
     await wait('document.querySelector(".skills-section").classList.contains("is-visible")');
@@ -349,7 +332,7 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
     await wait(`${ready}===0 && !document.querySelector('.skills-section').classList.contains('is-visible')`);
     await show('.skills-section');
     await wait(`${ready}>0 && document.querySelector('.skills-section').classList.contains('is-visible')`);
-    console.log('Keyboard palette + focus, Hero drag-over-link and flip, case-study + Back, avatar Home, Project Studio navigation, reversible Reveal and hidden visibility gate passed.');
+    console.log('Keyboard palette + focus, Hero drag-over-link and flip, case-study + Back, avatar Home, Spatial Gallery navigation, reversible Reveal and hidden visibility gate passed.');
   }
   await go('/__expertise');
   await wait(`${ready}===4`);

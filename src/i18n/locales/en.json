@@ -183,7 +183,6 @@
     "title": "Projects",
     "subtitle": "A deep dive into the systems I've engineered from backend architecture to live production deployments.",
     "carouselLabel": "Browse case studies",
-    "index": "Project index",
     "previewUnavailable": "Preview unavailable",
     "exploreProject": "View case study",
     "backToProjects": "Back to projects",
@@ -525,7 +524,6 @@
       },
       {
         "slug": "terhal",
-        "shortTitle": "Terhal",
         "title": "Terhal (Tourism Cooperative Association)",
         "subtitle": "A bilingual, multi-page website showcasing the association's initiatives and tourism programs.",
         "client": "Terhal Tourism Cooperative Association",
@@ -580,7 +578,6 @@
       },
       {
         "slug": "oqol",
-        "shortTitle": "OQOL",
         "title": "OQOL Professional Development Association",
         "subtitle": "A tailored WordPress implementation providing the team with direct and full control over digital content management.",
         "client": "OQOL Professional Development Association",
