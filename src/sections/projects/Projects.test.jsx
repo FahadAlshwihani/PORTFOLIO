@@ -48,7 +48,15 @@ test.each([['en', en], ['ar', ar]])('all ten projects are directly selectable in
     expect(choices[index]).toHaveAccessibleName(item.shortTitle || item.title);
     fireEvent.click(choices[index]);
     expect(screen.getByRole('radio', { checked: true })).toBe(choices[index]);
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(item.title);
+    const title = screen.getByRole('heading', { level: 3 });
+    expect(title).toHaveTextContent(item.title);
+    expect(container.querySelector('.studio-number')).toHaveTextContent(
+      new Intl.NumberFormat(lng, { minimumIntegerDigits: 2 }).format(index + 1)
+    );
+    const description = title.nextElementSibling;
+    expect(description.compareDocumentPosition(screen.getByRole('img')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('.studio-rail')).toHaveTextContent(item.tags[0]);
+    expect(container.querySelector('.studio-rail')).toHaveTextContent(item.tags[1]);
     expect(screen.getByRole('link', { name: locale.projects.exploreProject })).toHaveAttribute('href', '/projects/' + item.slug);
     expect(screen.getByRole('img')).toHaveAttribute('src', '/' + item.slug + '/preview.webp');
   }
@@ -74,6 +82,31 @@ test('a missing preview leaves the case accessible and the next selection recove
   expect(screen.getByRole('link')).toHaveAttribute('href', '/projects/aarc');
   fireEvent.click(screen.getByRole('radio', { name: 'Terhal' }));
   expect(screen.getByRole('img')).toHaveAttribute('src', '/terhal/preview.webp');
+});
+
+test('a late error from a superseded preview cannot replace the latest selection', () => {
+  show();
+  intersect(true);
+  const first = screen.getByRole('img');
+  fireEvent.click(screen.getByRole('radio', { name: 'OQOL' }));
+  const second = screen.getByRole('img');
+  fireEvent.click(screen.getByRole('radio', { name: 'TripSplit' }));
+  fireEvent.error(first);
+  fireEvent.error(second);
+  expect(screen.getByRole('img')).toHaveAttribute('src', '/tripsplit/preview.webp');
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/projects/tripsplit');
+  expect(screen.queryByText(en.projects.previewUnavailable)).not.toBeInTheDocument();
+});
+
+test('scrolling or cancelling a touch over the artwork never changes the project', () => {
+  show();
+  intersect(true);
+  const image = screen.getByRole('img');
+  fireEvent.touchStart(image, { touches: [{ clientX: 120, clientY: 320 }] });
+  expect(fireEvent.touchMove(image, { touches: [{ clientX: 140, clientY: 100 }] })).toBe(true);
+  fireEvent.touchCancel(image);
+  expect(screen.getByRole('radio', { checked: true })).toHaveAttribute('value', 'aarc');
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/projects/aarc');
 });
 
 test('language change preserves the selection and case URL', async () => {

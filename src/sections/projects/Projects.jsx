@@ -45,7 +45,6 @@ export default function Projects({ initialSlug }) {
         <div className="studio-index" role="radiogroup" aria-labelledby="studio-index-label">
           <div className="studio-strip">
             <span id="studio-index-label">{t('projects.index')}</span>
-            <bdi dir="ltr" aria-hidden="true">{number.format(index + 1)} / {number.format(projects.length)}</bdi>
           </div>
           {projects.map(({ slug, title, shortTitle }, position) => (
             <label key={slug} className="studio-choice">
@@ -61,23 +60,26 @@ export default function Projects({ initialSlug }) {
         </div>
 
         <article className="studio-feature" aria-labelledby="studio-title">
+          <bdi className="studio-number" dir="ltr">
+            {number.format(index + 1)} <span>/ {number.format(projects.length)}</span>
+          </bdi>
+          {/* Share one grid cell so even the longest localized copy reserves its space. */}
+          <div className="studio-copy" aria-live="polite" aria-atomic="true">
+            {projects.map(({ slug, title, subtitle }, position) => (
+              <div key={slug} aria-hidden={index !== position || undefined}>
+                <h3 id={index === position ? 'studio-title' : undefined}>{title}</h3>
+                <p><ArabicDisplay tokens>{subtitle}</ArabicDisplay></p>
+              </div>
+            ))}
+          </div>
           <div className="studio-display" style={{ '--project-light': lights[project.slug] }}>
             <div className="studio-screen">
               {visible && <Preview key={project.slug} project={project} />}
             </div>
-            <div className="studio-rail">
-              {project.tags.slice(0, 2).map(tag => <span key={tag}><bdi>{tag}</bdi></span>)}
-            </div>
           </div>
           <div className="studio-caption">
-            {/* Share one grid cell so even the longest localized copy reserves its space. */}
-            <div className="studio-copy" aria-live="polite" aria-atomic="true">
-              {projects.map(({ slug, title, subtitle }, position) => (
-                <div key={slug} aria-hidden={index !== position || undefined}>
-                  <h3 id={index === position ? 'studio-title' : undefined}>{title}</h3>
-                  <p><ArabicDisplay tokens>{subtitle}</ArabicDisplay></p>
-                </div>
-              ))}
+            <div className="studio-rail">
+              {project.tags.slice(0, 2).map(tag => <span key={tag}><bdi>{tag}</bdi></span>)}
             </div>
             <Link id="showcase-explore" className="pixel-action studio-action" to={projectPath(project.slug)}
               state={{ showcaseDepth: 1 }} aria-describedby="studio-title"
