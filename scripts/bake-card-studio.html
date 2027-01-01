@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FYAA card studio</title>
+<!-- Serve the repository root over loopback. Open scripts/bake-card-studio.html
+     and save the download in src/components/ui/Lanyard/. Re-bake when the
+     lighting changes or Three's CubeUV layout changes. Never shipped by CRA. -->
+<button disabled>Save studio.json</button>
+<script type="module">
+import * as THREE from '../node_modules/three/build/three.module.js';
+
+const renderer = new THREE.WebGLRenderer();
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(.035, .035, .035);
+const plane = new THREE.PlaneGeometry();
+function panel(power, position, width, height, tilt = 0) {
+  const light = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({
+    color: new THREE.Color(power, power, power), side: THREE.DoubleSide
+  }));
+  light.position.set(...position);
+  light.scale.set(width, height, 1);
+  light.lookAt(0, 0, 0);
+  light.rotateZ(tilt);
+  scene.add(light);
+}
+
+// Broad overhead softbox, left key, fill, two narrow edge sources and bounce.
+panel(2.4, [0, 4.5, 8], 10, 4);
+panel(3.4, [-5.5, .5, 7], 1.8, 13);
+panel(2.5, [5, -.5, 8], 1, 12);
+panel(1.8, [0, -1, 9], 22, .78, Math.PI / 3);
+panel(2.1, [1, 2.5, 9], 21, .25, Math.PI / 3);
+panel(1.7, [0, 6, -6], 12, 4);
+panel(.45, [0, -7, 1], 16, 6);
+panel(1.2, [8, 0, -2], 4, 10);
+
+const generator = new THREE.PMREMGenerator(renderer);
+const target = generator.fromScene(scene, .035);
+// At roughness >= .21 only the seven 16px CubeUV tiles are sampled.
+// Each tile holds six faces. Store one square-root encoded neutral channel.
+const pixels = new Uint16Array(336 * 32 * 4);
+renderer.readRenderTargetPixels(target, 0, target.height - 64, 336, 32, pixels);
+const bytes = new Uint8Array(pixels.length / 4);
+for (let i = 0; i < bytes.length; ++i) {
+  const radiance = THREE.DataUtils.fromHalfFloat(pixels[4 * i]);
+  if (!(radiance > 0 && radiance <= 4)) throw Error('Unexpected CubeUV range');
+  bytes[i] = Math.round(127.5 * Math.sqrt(radiance));
+}
+const data = JSON.stringify({ revision: THREE.REVISION, light: btoa(String.fromCharCode(...bytes)) });
+target.dispose();
+generator.dispose();
+plane.dispose();
+scene.children.forEach(mesh => mesh.material.dispose());
+renderer.dispose();
+
+const button = document.querySelector('button');
+button.disabled = false;
+button.onclick = () => {
+  const link = document.createElement('a');
+  link.download = 'studio.json';
+  link.href = URL.createObjectURL(new Blob([data + '\n'], { type: 'application/json' }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+</script>

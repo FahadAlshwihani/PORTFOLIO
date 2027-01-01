@@ -9,6 +9,7 @@ import useInViewport from '../../../hooks/useInViewport';
 import { registerSharedFrame } from '../../../hooks/useSharedRAF';
 import { canDragCard, movedPastTap, shouldFlipCard } from './cardGesture';
 import { frameHeroCard, lanyardDpr, resistEdge } from './heroFraming';
+import { createStudioLight, printShader } from './cardStudio';
 import { paintPersonalBack } from './paintPersonalBack';
 import * as THREE from 'three';
 
@@ -36,6 +37,7 @@ const FACE_WIDTH = 1024;
 
 const FINISHES = {
   glossy: { roughness: 0.42, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, foil: 0, anisotropy: 0 },
+  satin: { roughness: 0.76, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.6, foil: 0, anisotropy: 0 },
   matte: { roughness: 0.85, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.6, foil: 0, anisotropy: 0 },
   holographic: { roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, foil: 1, anisotropy: 0 },
   metallic: { roughness: 0.36, metalness: 0.75, clearcoat: 0.5, clearcoatRoughness: 0.18, foil: 0, anisotropy: 0.7 }
@@ -153,7 +155,7 @@ if (foilStrength > 0.0) {
 const METALS = {
   silver: { color: '#d9dce2', roughness: 0.16 },
   gold: { color: '#e4b965', roughness: 0.2 },
-  graphite: { color: '#4d4f55', roughness: 0.28 }
+  graphite: { color: '#68676f', roughness: 0.38 }
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -283,6 +285,16 @@ const buildClampGeometry = width => {
     bevelSegments: 6,
     curveSegments: 10
   });
+  // A shallow crown across the stamped clasp catches a soft strip of
+  // light as it turns. Keep the bevel, dimensions and contact points fixed.
+  const { position, normal } = geometry.attributes;
+  const n = new THREE.Vector3();
+  for (let i = 0; i < normal.count; i++) {
+    n.fromBufferAttribute(normal, i);
+    n.x += Math.abs(n.z) * position.getX(i) * 0.48 / w;
+    n.normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
   geometry.translate(0, 0, -0.01);
   return geometry;
 };
@@ -302,42 +314,6 @@ const buildBandGeometry = count => {
   }
   geometry.setIndex(index);
   return geometry;
-};
-
-const buildEnvironment = renderer => {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0.035, 0.035, 0.04);
-  const geometry = new THREE.PlaneGeometry(1, 1);
-  const materials = [];
-  const panel = (intensity, position, scale, rotation = 0) => {
-    const material = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(intensity, intensity, intensity),
-      side: THREE.DoubleSide
-    });
-    materials.push(material);
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...position);
-    mesh.scale.set(scale[0], scale[1], 1);
-    mesh.lookAt(0, 0, 0);
-    mesh.rotateZ(rotation);
-    scene.add(mesh);
-  };
-  panel(2.6, [0, 4.5, 8], [9, 4]);
-  panel(6, [-5.5, 0.5, 7], [0.9, 14]);
-  panel(4, [5, -0.5, 8], [0.6, 14]);
-  panel(3.5, [0, -1, 9], [24, 0.35], Math.PI / 3);
-  panel(2.5, [1, 2.5, 9], [24, 0.2], Math.PI / 3);
-  panel(1.4, [0, 6, -6], [12, 4]);
-  panel(0.5, [0, -7, 1], [16, 6]);
-  panel(0.9, [8, 0, -2], [4, 10]);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  try {
-    return pmrem.fromScene(scene, 0.035);
-  } finally {
-    pmrem.dispose();
-    geometry.dispose();
-    materials.forEach(material => material.dispose());
-  }
 };
 
 const makeCanvasTexture = (canvas, anisotropy) => {
@@ -582,14 +558,13 @@ const solvePin = (body, grab, target, scratch) => {
 
 const placeHanging = (sim, layout, intro, scratch) => {
   const { nodes, previous, velocities, body, anchor } = sim;
+  // Release a slightly tilted chain at its natural length. The same solver
+  // takes over immediately for a drag, flip or ordinary settling.
+  const angle = intro ? Math.PI / 28 : 0;
+  const step = scratch.b.set(Math.sin(angle), -Math.cos(angle), 0).multiplyScalar(sim.rest);
   nodes[0].copy(anchor);
-  for (let i = 1; i <= JOINTS; i++) {
-    nodes[i].copy(nodes[i - 1]);
-    if (intro) nodes[i].x += sim.rest;
-    else nodes[i].y -= sim.rest;
-  }
-  body.quaternion.identity();
-  if (intro) body.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  for (let i = 1; i <= JOINTS; i++) nodes[i].copy(nodes[i - 1]).add(step);
+  body.quaternion.setFromAxisAngle(scratch.c.set(0, 0, 1), angle);
   body.hang.set(0, layout.hangY, 0);
   const offset = scratch.a.copy(body.hang).applyQuaternion(body.quaternion);
   body.position.copy(nodes[JOINTS]).sub(offset);
@@ -852,9 +827,9 @@ const InteractiveCard = ({
     let ready = false;
     let lost = false;
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.55);
     keyLight.position.set(-2.5, 4, 6);
-    const fillLight = new THREE.DirectionalLight(0xffffff, 0.35);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.4);
     fillLight.position.set(3, -1, 4);
     scene.add(keyLight, fillLight);
 
@@ -897,17 +872,15 @@ const InteractiveCard = ({
       normalMap: grain,
       normalScale: new THREE.Vector2(0.06, 0.06)
     });
-    frontMaterial.onBeforeCompile = injectFoil;
-    backMaterial.onBeforeCompile = injectFoil;
-    const edgeMaterial = new THREE.MeshPhysicalMaterial();
+    const edgeMaterial = new THREE.MeshStandardMaterial();
     const metalMaterial = new THREE.MeshStandardMaterial({ metalness: 1 });
     const bandMaterial = new THREE.MeshPhysicalMaterial({
       map: strapTexture,
       normalMap: weave,
-      normalScale: new THREE.Vector2(0.7, 0.7),
-      roughness: 0.68,
-      sheen: 1,
-      sheenRoughness: 0.42,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.61,
+      sheen: 0.72,
+      sheenRoughness: 0.5,
       sheenColor: new THREE.Color(0.32, 0.32, 0.34),
       side: THREE.DoubleSide
     });
@@ -927,7 +900,7 @@ const InteractiveCard = ({
     scene.add(band);
 
     const clampGroup = new THREE.Group();
-    const clampMesh = new THREE.Mesh(buildClampGeometry(STRAP_WIDTH), metalMaterial);
+    const clampMesh = new THREE.Mesh(undefined, metalMaterial);
     clampMesh.position.y = EYELET_RADIUS + CLAMP_BODY / 2 - 0.004;
     const eyelet = new THREE.Mesh(new THREE.TorusGeometry(EYELET_RADIUS, 0.0105, 14, 40), metalMaterial);
     clampGroup.add(clampMesh, eyelet);
@@ -976,7 +949,7 @@ const InteractiveCard = ({
       last = 0;
     };
 
-    const paintFaces = () => {
+    const paintFaces = (printOnly = false) => {
       const s = settingsRef.current;
       const color = parseColor(s.cardColor, [1, 1, 1]);
       const width = FACE_WIDTH;
@@ -989,11 +962,13 @@ const InteractiveCard = ({
         frontTexture.dispose();
         backTexture.dispose();
       }
-      paintFace(frontCanvas, images.front, color, s.imageFit, s.frontPosition, s.frontScale);
+      if (!printOnly) {
+        paintFace(frontCanvas, images.front, color, s.imageFit, s.frontPosition, s.frontScale);
+        frontTexture.needsUpdate = true;
+      }
       const ctx = backCanvas.getContext('2d');
       if (!s.backImage && images.front && ctx) paintPersonalBack(ctx, images.front, s.print);
       else paintFace(backCanvas, images.back || images.front, color, s.imageFit);
-      frontTexture.needsUpdate = true;
       backTexture.needsUpdate = true;
       start();
     };
@@ -1001,7 +976,7 @@ const InteractiveCard = ({
     const repaintStrap = () => {
       const s = settingsRef.current;
       tileRatio = paintStrap(strapCanvas, images.strap, parseColor(s.strapColor, [0.07, 0.07, 0.07]));
-      weave.repeat.set(2, 2 * tileRatio);
+      weave.repeat.set(1.5, 1.5 * tileRatio);
       strapTexture.dispose();
       strapTexture.needsUpdate = true;
       start();
@@ -1010,11 +985,13 @@ const InteractiveCard = ({
     const loadPrintFonts = () => {
       const { print, backImage } = settingsRef.current;
       if (backImage || !print.isArabic || !document.fonts) return;
+      if (document.fonts.check?.('700 110px "Thmanyah Display"', print.name) &&
+          document.fonts.check('700 64px "Thmanyah Sans"', print.roleLine1 + print.roleLine2)) return;
       Promise.all([
-        document.fonts.load('700 92px "Thmanyah Display"', print.name),
-        document.fonts.load('600 48px "Thmanyah Sans"', print.roleLine1 + print.roleLine2)
+        document.fonts.load('700 110px "Thmanyah Display"', print.name),
+        document.fonts.load('700 64px "Thmanyah Sans"', print.roleLine1 + print.roleLine2)
       ]).then(() => {
-        if (alive && settingsRef.current.print === print) paintFaces();
+        if (alive && settingsRef.current.print === print) paintFaces(true);
       }).catch(() => {});
     };
     const frameView = () => {
@@ -1108,14 +1085,21 @@ const InteractiveCard = ({
       }
       const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}|${s.frontPosition}|${s.frontScale}`;
       if (ready && (faceKey !== applied.faceKey || applied.print !== s.print)) {
-        paintFaces();
+        paintFaces(faceKey === applied.faceKey);
         if (applied.print !== s.print) loadPrintFonts();
       }
-      if (s.strapColor !== applied.strapColor) repaintStrap();
+      if (ready && s.strapColor !== applied.strapColor) repaintStrap();
 
       const finish = FINISHES[s.finish] || FINISHES.glossy;
       const card = parseColor(s.cardColor, [1, 1, 1]);
       [frontMaterial, backMaterial].forEach(material => {
+        if (applied.finish !== s.finish) {
+          const satin = s.finish === 'satin';
+          material.onBeforeCompile = satin ? printShader : injectFoil;
+          material.map.colorSpace = satin ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+          material.map.needsUpdate = true;
+          material.needsUpdate = true;
+        }
         material.roughness = finish.roughness;
         material.metalness = finish.metalness;
         material.clearcoat = finish.clearcoat;
@@ -1125,10 +1109,8 @@ const InteractiveCard = ({
       foilUniforms.foilStrength.value = finish.foil;
       foilUniforms.foilAspect.value = layout.height / layout.width;
       edgeMaterial.color.setRGB(card[0] * 0.92, card[1] * 0.92, card[2] * 0.92, THREE.SRGBColorSpace);
-      edgeMaterial.roughness = Math.min(finish.roughness, 0.35);
+      edgeMaterial.roughness = Math.min(finish.roughness, 0.41);
       edgeMaterial.metalness = finish.metalness;
-      edgeMaterial.clearcoat = 1;
-      edgeMaterial.clearcoatRoughness = 0.08;
       const metalLook = METALS[s.metal] || METALS.silver;
       metalMaterial.color.set(metalLook.color);
       metalMaterial.roughness = metalLook.roughness;
@@ -1147,7 +1129,7 @@ const InteractiveCard = ({
         sim.body.quaternion.setFromAxisAngle(scratch.a.set(0, 1, 0), turn);
         settled = true;
       }
-      applied = { layoutKey, framingKey, imageKey, faceKey, strapColor: s.strapColor, strapScale,
+      applied = { layoutKey, framingKey, imageKey, faceKey, finish: s.finish, strapColor: s.strapColor, strapScale,
         print: s.print, reducedMotion: s.reducedMotion };
       if (drawable()) start();
       else { stop(); cancelGrab(); }
@@ -1234,8 +1216,8 @@ const InteractiveCard = ({
 
     const render = () => {
       if (!environment) {
-        environment = buildEnvironment(renderer);
-        scene.environment = environment.texture;
+        environment = createStudioLight();
+        scene.environment = environment;
       }
       cardGroup.position.copy(sim.body.position);
       cardGroup.quaternion.copy(sim.body.quaternion);

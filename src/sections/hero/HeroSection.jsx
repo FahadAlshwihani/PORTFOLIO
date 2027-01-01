@@ -20,7 +20,7 @@ export default function HeroSection() {
         frontImageScale={1.06}
         imageFit="cover"
         orientation="portrait"
-        finish="matte"
+        finish="satin"
         cornerRadius={0.3}
         cardColor="#ffffff"
         anchor="center"

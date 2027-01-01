@@ -33,7 +33,7 @@ export function paintPersonalBack(ctx, img, { name, roleLine1, roleLine2, isArab
     ctx.restore();
 
     const nameFont = size => isArabic ? `700 ${size}px "Thmanyah Display", serif` : `bold ${size}px Georgia, serif`;
-    const roleFont = size => isArabic ? `600 ${size}px "Thmanyah Sans", sans-serif` : `600 ${size}px Inter, Arial, sans-serif`;
+    const roleFont = size => isArabic ? `700 ${size}px "Thmanyah Sans", sans-serif` : `700 ${size}px Inter, Arial, sans-serif`;
     const fit = (text, size, font) => {
         ctx.font = font(size);
         const ink = ctx.measureText(text);
@@ -41,6 +41,7 @@ export function paintPersonalBack(ctx, img, { name, roleLine1, roleLine2, isArab
         return size * Math.min(1, frame.width / breadth);
     };
 
+    ctx.textRendering = 'geometricPrecision';
     ctx.direction = isArabic ? 'rtl' : 'ltr';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
@@ -48,7 +49,7 @@ export function paintPersonalBack(ctx, img, { name, roleLine1, roleLine2, isArab
     ctx.font = nameFont(fit(name, isArabic ? 110 : 103, nameFont));
     ctx.fillText(name, width / 2, 1140);
 
-    const roleSize = isArabic ? 62 : 57;
+    const roleSize = isArabic ? 64 : 60;
     ctx.font = roleFont(Math.min(fit(roleLine1, roleSize, roleFont), fit(roleLine2, roleSize, roleFont)));
     ctx.fillStyle = '#382f44';
     ctx.fillText(roleLine1, width / 2, 1265);
