@@ -89,3 +89,9 @@ Measured the Phase 01 application at e8aa1b6 against the original 43b466f build.
 Mobile TBT ranged from 7,939 to 9,648ms. Desktop LCP was effectively flat. Neither profile requested OGL or the terminal chunk on initial navigation. Direct Three.js ownership of Silk's single plane keeps its original GLSL and removes the Fiber wrapper from the initial bundle. Main JS is 1,170,600 raw / 312,618 gzip bytes, down 95,624 gzip bytes. Main CSS is 63,618 / 13,455, up 819 gzip bytes.
 
 One instrumented journey at each width showed 2 connected contexts at Home, 3 at Work and 5 after Expertise, retained on return. The detached probe was released. Card and Silk still submitted 7 calls / 10,518 triangles and 1 / 2 respectively in sampled frames. The first desktop Expertise visit included a 1,276ms long task. Deferral reduces startup work but can still interrupt that first visit. Profile that transition and the card environment separately before changing quality. These are simulated and local Chromium results. No field, Safari or physical phone measurements.
+
+## Phase 02 Hero
+
+Compared a84984d against 5e6adfb with the same three-run local Brotli protocol. Mobile medians were 7.15s LCP and 3,871ms TBT, desktop 1.40s and 878ms. Paint timing barely changed. These are simulated Chrome results, with no Safari or physical phone coverage.
+
+The card created 3 programs instead of 8. The initial page still held 2 live contexts. Precomputing the fixed studio removed runtime PMREM generation. The trade-off was a main JS increase from 312,618 to 323,073 gzip bytes. Both 1024 × 1440 faces, the camera and mesh counts stayed fixed. The [studio generator](../../scripts/bake-card-studio.html) documents how to regenerate the neutral CubeUV data after changes to lights or Three.js. Revisit the retained mip range before using roughness below .21.
