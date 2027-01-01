@@ -55,12 +55,14 @@ test.each([['en', en], ['ar', ar]])('all ten projects are directly selectable in
   expect(container.querySelector('canvas,video')).toBeNull();
 });
 
-test('defers media until the display intersects and only requests the selected preview', () => {
+test('defers media until the Studio intersects and only requests the selected preview', () => {
   const { container } = show();
   intersect(false);
+  expect(container.querySelector('.studio')).not.toHaveAttribute('data-visible');
   fireEvent.click(screen.getByRole('radio', { name: 'TripSplit' }));
   expect(container.querySelector('img')).toBeNull();
   intersect(true);
+  expect(container.querySelector('.studio')).toHaveAttribute('data-visible');
   expect(screen.getByRole('img')).toHaveAttribute('src', '/tripsplit/preview.webp');
 });
 

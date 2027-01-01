@@ -29,14 +29,14 @@ export default function Projects({ initialSlug }) {
   const location = useLocation();
   const projects = useMemo(() => t('projects.items', { returnObjects: true }), [t]);
   const [index, setIndex] = useState(() => selectedProjectIndex(projects, initialSlug || location.state?.project));
-  const [display, visible] = useRevealObserver(0, undefined, { once: true });
+  const [studio, visible] = useRevealObserver(0, undefined, { once: true });
   const language = i18n.resolvedLanguage || i18n.language;
   const number = useMemo(() => new Intl.NumberFormat(language, { minimumIntegerDigits: 2 }), [language]);
   const project = projects[index];
 
   return (
     <section className="projects-section" aria-labelledby="projects-showcase-title">
-      <div className="studio">
+      <div className="studio" ref={studio} data-visible={visible || undefined}>
         <header className="studio-heading">
           <h2 id="projects-showcase-title"><ArabicDisplay>{t('projects.eyebrow')}</ArabicDisplay></h2>
           <bdi dir="ltr" aria-hidden="true">~/projects</bdi>
@@ -60,8 +60,8 @@ export default function Projects({ initialSlug }) {
           ))}
         </div>
 
-        <article className="studio-feature" data-visible={visible || undefined} aria-labelledby="studio-title">
-          <div className="studio-display" ref={display} style={{ '--project-light': lights[project.slug] }}>
+        <article className="studio-feature" aria-labelledby="studio-title">
+          <div className="studio-display" style={{ '--project-light': lights[project.slug] }}>
             <div className="studio-screen">
               {visible && <Preview key={project.slug} project={project} />}
             </div>

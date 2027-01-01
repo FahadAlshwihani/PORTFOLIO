@@ -95,3 +95,9 @@ One instrumented journey at each width showed 2 connected contexts at Home, 3 at
 Compared a84984d against 5e6adfb with the same three-run local Brotli protocol. Mobile medians were 7.15s LCP and 3,871ms TBT, desktop 1.40s and 878ms. Paint timing barely changed. These are simulated Chrome results, with no Safari or physical phone coverage.
 
 The card created 3 programs instead of 8. The initial page still held 2 live contexts. Precomputing the fixed studio removed runtime PMREM generation. The trade-off was a main JS increase from 312,618 to 323,073 gzip bytes. Both 1024 × 1440 faces, the camera and mesh counts stayed fixed. The [studio generator](../../scripts/bake-card-studio.html) documents how to regenerate the neutral CubeUV data after changes to lights or Three.js. Revisit the retained mip range before using roughness below .21.
+
+## Phase 03 Project Studio
+
+Three cold Lighthouse runs per preset using the Phase 02 local Brotli protocol and lockfile. A fresh 46800c2 control measured mobile LCP 7.07s and TBT 3,868ms, desktop 1.38s and 873ms. Studio medians were 6.39s and 5,397ms on mobile, 1.17s and 1,254ms on desktop. Simulated blocking time regressed despite earlier paint. Profile the remaining long tasks before attributing their cost to a specific renderer. No physical phone or Safari coverage.
+
+Deferring offscreen Studio finishes reduced simulated TBT from 6,289ms mobile and 1,663ms desktop in the first locked candidate. The Hero requested no project previews or videos. Home and Work each held two connected contexts, down from three at Work. Main JS and CSS are 316,237 and 12,282 gzip bytes. Case CSS is now loaded on its route, increasing that chunk from 839 to 2,761 gzip bytes.

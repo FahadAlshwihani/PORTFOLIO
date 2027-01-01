@@ -173,10 +173,19 @@
   .studio-choice:hover input:not(:checked) + span { background: var(--surface-panel); }
   .studio-choice:hover .pixel-arrow { visibility: visible; }
 }
+/* Chrome rasterizes these finishes below the fold while the Hero starts.
+   Defer only the decoration until the heading enters, keeping content and layout intact. */
+.studio:not([data-visible], :focus-within) :checked + span,
+.studio:not([data-visible], :focus-within) *,
+.studio:not([data-visible], :focus-within) ::before,
+.studio:not([data-visible], :focus-within) ::after {
+  box-shadow: none;
+  background-image: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   .studio-display::before { transition: color var(--motion-chapter); }
   .studio-screen img { animation: studio-print var(--motion-chapter) var(--ease-action); }
-  .studio-feature[data-visible] .studio-copy > div:not([aria-hidden]) { animation: studio-copy var(--motion-enter) var(--ease-action); }
+  .studio[data-visible] .studio-copy > div:not([aria-hidden]) { animation: studio-copy var(--motion-enter) var(--ease-action); }
   .studio-choice > span { transition: color var(--motion-state), background-color var(--motion-state); }
 }
 @keyframes studio-print {
