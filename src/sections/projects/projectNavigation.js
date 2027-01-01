@@ -16,8 +16,3 @@ export function selectedProjectIndex(projects, preferred) {
   try { saved = sessionStorage.getItem(selectionKey); } catch { /* Use the first project. */ }
   return Math.max(0, projects.findIndex(({ slug }) => slug === (preferred || saved)));
 }
-
-export function swipeDirection(dx, dy, width, cancelled) {
-  return !cancelled && Math.abs(dx) >= Math.max(24, width * .1) && Math.abs(dx) > Math.abs(dy)
-    ? -Math.sign(dx) : 0;
-}

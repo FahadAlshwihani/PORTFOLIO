@@ -3,10 +3,10 @@ import './HeroSilkTransition.css';
 
 // The one and only Silk canvas on the page — Hero no longer renders its
 // own copy. This wrapper is taller than Hero's own box (100svh + a bleed
-// amount) and sits behind both Hero and About as a sibling, so Silk can
-// visually continue past Hero's boundary into the top of About without
+// amount) and sits behind both Hero and Work as a sibling, so Silk can
+// visually continue past Hero's boundary into the top of Work without
 // Hero's own overflow:hidden (needed for the Lanyard) clipping it, and
-// without Hero itself growing or About moving. The fade/blur dissolve
+// without Hero itself growing or Work moving. The fade/blur dissolve
 // into black lives entirely in CSS (heroSilkTransition.css) using
 // mask-image + backdrop-filter layering — no second canvas, no JS
 // per-frame cost beyond what Silk was already doing.

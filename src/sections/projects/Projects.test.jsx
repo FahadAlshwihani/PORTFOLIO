@@ -1,133 +1,115 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { I18nextProvider } from 'react-i18next';
+import i18next from 'i18next';
 import Projects from './Projects';
 import en from '../../i18n/locales/en.json';
 import ar from '../../i18n/locales/ar.json';
-import { getShowcaseReturn, swipeDirection } from './projectNavigation';
+import { getShowcaseReturn, rememberProject } from './projectNavigation';
 
-let mockLanguage = 'en';
-jest.mock('react-i18next', () => ({
-  useTranslation: () => {
-    const translations = mockLanguage === 'ar' ? require('../../i18n/locales/ar.json') : require('../../i18n/locales/en.json');
-    return {
-      i18n: { dir: () => mockLanguage === 'ar' ? 'rtl' : 'ltr', language: mockLanguage },
-      t: (key) => translations.projects[key.split('.')[1]],
-    };
-  },
-}));
-jest.mock('./projectPresentation', () => ({
-  presentProject: (project, preview) => ({ id: project.slug, title: project.title, image: preview, scale: 1 }),
-}));
 jest.mock('./projectMedia', () => ({ getProjectPreview: (slug) => ({ src: `/${slug}/preview.webp` }) }));
-jest.mock('../../hooks/usePerformanceTier', () => ({
-  usePerformanceTier: () => ({ reducedMotion: true, tier: 'very-low', dpr: 1 }),
-}));
 
 const catalog = ['aarc', 'shahm-law', 'kneeguide', 'tripsplit', 'dorina-pro',
   'student-results', 'terhal', 'oqol', 'codeduo', 'social'];
-
-function HistoryControls() {
-  const navigate = useNavigate();
-  return <><button onClick={() => navigate(-1)}>History back</button><button onClick={() => navigate(1)}>History forward</button></>;
-}
-
-function Tree({ restore = false }) {
-  return <MemoryRouter><HistoryControls /><Routes>
-    <Route path="/" element={<Projects initialSlug={restore ? getShowcaseReturn('default')?.slug : undefined} />} />
-    <Route path="/projects/shahm-law" element={<h1>Case study</h1>} />
-  </Routes></MemoryRouter>;
-}
-
-beforeEach(() => { sessionStorage.clear(); mockLanguage = 'en'; });
-
-const revealTargets = new Map();
+let i18n;
+let intersect;
 const originalObserver = window.IntersectionObserver;
+
 beforeAll(() => {
   window.IntersectionObserver = class {
-    constructor(callback, { threshold }) {
-      this.callback = threshold === .2 ? callback : null;
-    }
-    observe(target) { if (this.callback) revealTargets.set(target, this.callback); }
-    unobserve(target) { revealTargets.delete(target); }
+    constructor(callback) { this.callback = callback; }
+    observe(target) { intersect = isIntersecting => act(() => this.callback([{ target, isIntersecting }])); }
+    unobserve() {}
   };
 });
 afterAll(() => { window.IntersectionObserver = originalObserver; });
+beforeEach(async () => {
+  sessionStorage.clear();
+  i18n = i18next.createInstance();
+  await i18n.init({ lng: 'en', resources: { en: { translation: en }, ar: { translation: ar } } });
+});
 
-test('all project records and locale ordering remain aligned', () => {
-  for (const locale of [en, ar]) {
-    expect(locale.projects.items.map(item => item.slug)).toEqual(catalog);
-    expect(locale.projects.items.every(item => item.title && typeof item.liveLink === 'string')).toBe(true);
+function show(props) {
+  return render(<I18nextProvider i18n={i18n}><MemoryRouter>
+    <Projects {...props} />
+  </MemoryRouter></I18nextProvider>);
+}
+
+test.each([['en', en], ['ar', ar]])('all ten projects are directly selectable in %s', async (lng, locale) => {
+  await i18n.changeLanguage(lng);
+  const { container } = show();
+  expect(screen.getByRole('radiogroup', { name: locale.projects.index })).toBeInTheDocument();
+  const choices = screen.getAllByRole('radio');
+  expect(choices.map(choice => choice.value)).toEqual(catalog);
+  intersect(true);
+  for (const index of [9, 6, 1, 3, 7, 4, 2, 8, 5, 0]) {
+    const item = locale.projects.items[index];
+    expect(item.slug).toBe(catalog[index]);
+    expect(choices[index]).toHaveAccessibleName(item.shortTitle || item.title);
+    fireEvent.click(choices[index]);
+    expect(screen.getByRole('radio', { checked: true })).toBe(choices[index]);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(item.title);
+    expect(screen.getByRole('link', { name: locale.projects.exploreProject })).toHaveAttribute('href', '/projects/' + item.slug);
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/' + item.slug + '/preview.webp');
   }
+  expect(container.querySelector('canvas,video')).toBeNull();
 });
 
-test('DOM fallback supports arrows, route selection, and history', () => {
-  render(<Tree restore />);
-  fireEvent.keyDown(screen.getByRole('region', { name: 'Selected projects carousel' }), { key: 'ArrowRight' });
-  const explore = screen.getByRole('link', { name: /Explore project/ });
-  expect(explore).toHaveAttribute('href', '/projects/shahm-law');
-  fireEvent.click(explore);
+test('defers media until the display intersects and only requests the selected preview', () => {
+  const { container } = show();
+  intersect(false);
+  fireEvent.click(screen.getByRole('radio', { name: 'TripSplit' }));
+  expect(container.querySelector('img')).toBeNull();
+  intersect(true);
+  expect(screen.getByRole('img')).toHaveAttribute('src', '/tripsplit/preview.webp');
+});
+
+test('a missing preview leaves the case accessible and the next selection recovers', () => {
+  show();
+  intersect(true);
+  fireEvent.error(screen.getByRole('img'));
+  expect(screen.getByText(en.projects.previewUnavailable)).toBeVisible();
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/projects/aarc');
+  fireEvent.click(screen.getByRole('radio', { name: 'Terhal' }));
+  expect(screen.getByRole('img')).toHaveAttribute('src', '/terhal/preview.webp');
+});
+
+test('language change preserves the selection and case URL', async () => {
+  show();
+  fireEvent.click(screen.getByRole('radio', { name: 'Shahm Law' }));
+  await act(async () => { await i18n.changeLanguage('ar'); });
+  expect(screen.getByRole('radio', { checked: true })).toHaveAttribute('value', 'shahm-law');
+  expect(screen.getByRole('link', { name: ar.projects.exploreProject })).toHaveAttribute('href', '/projects/shahm-law');
+});
+
+test('explicit history selection takes priority over the last case visited', () => {
+  rememberProject('social');
+  show({ initialSlug: 'tripsplit' });
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/projects/tripsplit');
+});
+
+test('stale storage defaults to the first project', () => {
+  rememberProject('missing');
+  show();
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/projects/aarc');
+});
+
+function HistoryControls() {
+  const navigate = useNavigate();
+  return <><button onClick={() => navigate(-1)}>Back</button><button onClick={() => navigate(1)}>Forward</button></>;
+}
+
+test('opening a case records its history entry and preserves browser Back and Forward', () => {
+  render(<I18nextProvider i18n={i18n}><MemoryRouter><HistoryControls /><Routes>
+    <Route path="/" element={<Projects />} />
+    <Route path="/projects/shahm-law" element={<h1>Case study</h1>} />
+  </Routes></MemoryRouter></I18nextProvider>);
+  fireEvent.click(screen.getByRole('radio', { name: 'Shahm Law' }));
+  fireEvent.click(screen.getByRole('link'));
+  expect(getShowcaseReturn('default')).toMatchObject({ slug: 'shahm-law', top: window.scrollY });
+  expect(getShowcaseReturn('other')).toBeNull();
+  fireEvent.click(screen.getByText('Back'));
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/projects/shahm-law');
+  fireEvent.click(screen.getByText('Forward'));
   expect(screen.getByRole('heading', { name: 'Case study' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'History back' }));
-  expect(screen.getByRole('link', { name: /Explore project/ })).toHaveAttribute('href', '/projects/shahm-law');
-  fireEvent.click(screen.getByRole('button', { name: 'History forward' }));
-  expect(screen.getByRole('heading', { name: 'Case study' })).toBeInTheDocument();
-});
-
-test('language changes preserve selection and RTL keyboard navigation', () => {
-  const { rerender } = render(<Tree />);
-  fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
-  mockLanguage = 'ar';
-  rerender(<Tree />);
-  expect(screen.getByRole('link', { name: /استكشف المشروع/ })).toHaveAttribute('href', '/projects/shahm-law');
-  fireEvent.keyDown(screen.getByRole('region', { name: 'عارض المشاريع المختارة' }), { key: 'ArrowLeft' });
-  expect(screen.getByRole('link', { name: /استكشف المشروع/ })).toHaveAttribute('href', '/projects/kneeguide');
-});
-
-test('uses one navigation pair and keeps sizing titles out of the accessibility tree', () => {
-  const { container } = render(<Tree />);
-  const controls = container.querySelector('.showcase-controls');
-  expect(controls.children[0]).toBe(screen.getByRole('button', { name: 'Previous project' }));
-  expect(controls.children[1]).toHaveClass('showcase-count--controls');
-  expect(controls.children[2]).toBe(screen.getByRole('button', { name: 'Next project' }));
-  expect(container.querySelectorAll('.showcase-title-sizer[aria-hidden="true"]')).toHaveLength(catalog.length);
-  expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
-  expect(container.querySelectorAll('.showcase-title-sizer')).toHaveLength(catalog.length);
-  expect(container.querySelector('.liquid-showcase').style.getPropertyValue('--art-scale')).toBe('');
-});
-
-test('one shared reveal moves the DOM and canvas without remounting the carousel', () => {
-  const { container } = render(<Tree />);
-  const section = container.querySelector('.projects-section');
-  const canvas = section.querySelector('canvas');
-  const layer = canvas.closest('.reveal-content');
-  expect(layer.parentNode).toBe(section);
-  expect(layer.querySelectorAll('.reveal-content')).toHaveLength(0);
-  expect(layer.querySelector('.showcase-arrow')).not.toBeNull();
-  const reveal = (isIntersecting, intersectionRatio) => act(() => {
-    revealTargets.get(section)([{ target: section, isIntersecting, intersectionRatio }]);
-  });
-  reveal(true, .2);
-  expect(section).toHaveClass('is-visible');
-  fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
-  reveal(false, 0);
-  expect(section).not.toHaveClass('is-visible');
-  reveal(true, .2);
-  expect(section).toHaveClass('is-visible');
-  expect(section.querySelector('canvas')).toBe(canvas);
-  expect(screen.getByRole('link', { name: 'Explore project' })).toHaveAttribute('href', '/projects/shahm-law');
-});
-
-test('a failed cover does not break project browsing', () => {
-  const { container } = render(<Tree />);
-  const img = container.querySelector('.liquid-artwork');
-  fireEvent.error(img);
-  expect(img.style.visibility).toBe('hidden');
-  expect(screen.getByRole('link', { name: /Explore project/ })).toBeInTheDocument();
-});
-
-test('a tap, a vertical scroll, and a cancelled swipe do not advance', () => {
-  expect(swipeDirection(2, 1, 390, false)).toBe(0);
-  expect(swipeDirection(60, 120, 390, false)).toBe(0);
-  expect(swipeDirection(-120, 12, 390, true)).toBe(0);
-  expect(swipeDirection(-120, 12, 390, false)).toBe(1);
 });

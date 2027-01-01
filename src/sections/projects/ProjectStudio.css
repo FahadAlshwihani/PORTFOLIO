@@ -1,0 +1,233 @@
+.projects-section {
+  position: relative;
+  padding-block: max(6.25rem, 11svh) clamp(3rem, 7vw, 6rem);
+  background: linear-gradient(transparent, var(--surface-page) 38%, var(--surface-page) 80%, transparent);
+  color: var(--ink-primary);
+}
+
+.studio {
+  width: min(88%, 78rem);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(18rem, 1fr);
+  grid-template-areas: "heading heading" "feature index";
+  gap: clamp(1.5rem, 3vw, 3rem) clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+.studio-heading, .studio-strip, .studio-rail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.studio-heading { grid-area: heading; }
+.studio-heading h2 {
+  margin: 0;
+  font: 500 clamp(2.35rem, 5vw, 4.75rem)/1.1 var(--font-display);
+}
+.studio-heading h2:lang(ar), .studio-copy h3:lang(ar) { line-height: 1.4; }
+.studio-heading::before {
+  content: "";
+  order: 1;
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--edge-control));
+}
+.studio-heading:dir(rtl)::before { scale: -1 1; }
+.studio-heading bdi { order: 2; }
+.studio-heading bdi, .studio-index bdi {
+  color: var(--ink-secondary);
+  font: var(--size-command)/1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.studio-feature { grid-area: feature; min-width: 0; }
+.studio-display {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(.375rem, .7vw, .75rem);
+  padding-block-end: 0;
+  border-radius: 1rem;
+  background: linear-gradient(120deg, #3a3841, #141319 35%, #29282e 70%, #17161b);
+  box-shadow: inset 0 1px 1px #ffffff70, inset 0 -2px 2px #ffffff20, 0 1rem 2rem #0006;
+}
+.studio-display::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 .5rem 5rem -1rem currentColor;
+  color: var(--project-light, var(--ink-action));
+  opacity: .29;
+}
+.studio-screen {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: .55rem;
+  background: var(--surface-reading);
+  box-shadow: 0 0 0 2px #08070b, 0 1px 0 2px #ffffff35;
+}
+.studio-screen img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.studio-rail {
+  min-height: 2.55rem;
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-2);
+  color: var(--ink-primary);
+  font: 500 .875rem/1.35 var(--font-heading);
+}
+.studio-rail::before {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: var(--project-light);
+  box-shadow: 0 0 0 2px #0006;
+}
+.studio-rail span + span { border-inline-start: 1px solid #ffffff45; padding-inline-start: var(--space-2); }
+.studio-rail::after {
+  content: "";
+  margin-inline-start: auto;
+  width: 2.75rem;
+  height: .625rem;
+  background: repeating-linear-gradient(105deg, transparent 0 3px, #080709 3px 5px, #ffffff35 5px 6px);
+}
+.studio-caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+  margin-block-start: var(--space-6);
+}
+.studio-copy { display: grid; overflow-wrap: anywhere; }
+.studio-copy > div { grid-area: 1 / 1; }
+.studio-copy > [aria-hidden="true"] { visibility: hidden; }
+.studio-copy h3 {
+  margin: 0;
+  font: 500 clamp(1.7rem, 2.6vw, 2.6rem)/1.14 var(--font-display);
+  text-wrap: balance;
+}
+.studio-copy p {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-secondary);
+  font: clamp(1rem, 1.25vw, 1.2rem)/1.55 var(--font-editorial);
+}
+.studio-copy p:lang(ar) { line-height: 1.7; }
+.studio-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: .8rem var(--space-4);
+  border-radius: .4rem;
+  font: 500 1rem/1.4 var(--font-heading);
+}
+
+.studio-index {
+  grid-area: index;
+  display: grid;
+  grid-template-rows: auto;
+  grid-auto-rows: 1fr;
+  align-self: stretch;
+  align-content: start;
+}
+.studio-strip {
+  justify-content: space-between;
+  padding-block-end: var(--space-4);
+  border-bottom: 1px solid var(--edge-control);
+  font: 500 1.25rem/1.4 var(--font-heading);
+}
+.studio-choice { display: grid; position: relative; }
+.studio-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+  scroll-margin-block-start: 5rem;
+}
+.studio-choice > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-block-end: 1px solid var(--edge-divider);
+  border-inline-start: 3px solid transparent;
+  font: 500 clamp(1rem, 1.35vw, 1.25rem)/1.35 var(--font-heading);
+}
+.studio-choice .pixel-arrow { visibility: hidden; margin-inline-start: auto; }
+.studio-choice :checked + span {
+  border-inline-start-color: var(--ink-action);
+  background: linear-gradient(110deg, var(--surface-raised), var(--surface-panel));
+  color: var(--ink-action);
+}
+.studio-choice:dir(rtl) .pixel-arrow { scale: -1 1; }
+.studio-choice :checked + span .pixel-arrow { visibility: visible; }
+.studio-choice :focus-visible + span { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (hover: hover) {
+  .studio-choice:hover input:not(:checked) + span { background: var(--surface-panel); }
+  .studio-choice:hover .pixel-arrow { visibility: visible; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio-display::before { transition: color var(--motion-chapter); }
+  .studio-screen img { animation: studio-print var(--motion-chapter) var(--ease-action); }
+  .studio-feature[data-visible] .studio-copy > div:not([aria-hidden]) { animation: studio-copy var(--motion-enter) var(--ease-action); }
+  .studio-choice > span { transition: color var(--motion-state), background-color var(--motion-state); }
+}
+@keyframes studio-print {
+  from { opacity: .45; transform: scale(1.025); }
+}
+@keyframes studio-copy {
+  from { opacity: .4; transform: translateY(.5rem); }
+}
+
+@media (min-width: 66.01rem) and (max-height: 54rem) {
+  .projects-section { padding-block-start: 5rem; }
+  .studio { width: min(88%, max(62rem, 136svh)); row-gap: var(--space-6); }
+  .studio-heading h2 { font-size: 3.25rem; }
+  .studio-copy h3 { font-size: 2rem; }
+  .studio-copy p { font-size: 1.05rem; }
+}
+@media (max-width: 66rem) {
+  .studio { width: 92%; grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); }
+  .studio-caption { grid-template-columns: 1fr; justify-items: start; }
+}
+@media (max-width: 66rem) and (max-height: 50rem) {
+  .projects-section { padding-block-start: 5rem; }
+  .studio-caption { gap: var(--space-2); margin-block-start: var(--space-4); }
+}
+@media (max-width: 50rem) {
+  .projects-section { padding-block-start: calc(5rem + env(safe-area-inset-top)); }
+  .studio {
+    width: min(calc(100% - 2rem), 38rem);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "feature" "index";
+    gap: var(--space-4);
+  }
+  .studio-heading { gap: var(--space-2); }
+  .studio-heading h2 { font-size: clamp(1.8rem, 8.5vw, 2.75rem); }
+  .studio-heading bdi, .studio-index bdi { font-size: .75rem; }
+  .studio-display { border-radius: .75rem; }
+  .studio-rail { min-height: 2rem; font-size: .8125rem; }
+  .studio-caption { margin-block-start: var(--space-3); gap: var(--space-2); justify-items: stretch; }
+  .studio-copy h3 { font-size: 1.5rem; }
+  .studio-copy p { margin-block-start: var(--space-1); line-height: 1.4; }
+  .studio-action { padding-block: .55rem; }
+  .studio-index { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; column-gap: var(--space-2); }
+  .studio-strip { grid-column: 1 / -1; padding-block-end: var(--space-2); font-size: 1rem; }
+  .studio-choice > span { gap: .5rem; padding-inline: .375rem; font-size: .9375rem; overflow-wrap: anywhere; }
+  .studio-choice .pixel-arrow { width: .75rem; }
+}
+/* Keep the hardware rail and the action fixed when longer labels would wrap. */
+@media (max-width: 24rem) {
+  .studio-rail span + span { display: none; }
+}
+@media (max-width: 23rem) {
+  .studio-choice .pixel-arrow { display: none; }
+  .studio-choice > span { font-size: .875rem; }
+}

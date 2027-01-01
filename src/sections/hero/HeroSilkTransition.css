@@ -1,8 +1,8 @@
 /* ============================================================
-   HERO → ABOUT SILK DISSOLVE
+   HERO → WORK SILK DISSOLVE
    A single Silk canvas, in a container taller than Hero's own 100svh
-   box, that visually bleeds into the top of About without Hero growing
-   or About moving.
+   box, that visually bleeds into the top of Work without Hero growing
+   or Work moving.
 
    Deliberately pure normal flow, NOT position:absolute/relative on any
    ancestor: .hero-silk-region has an explicit height plus a fully
@@ -17,7 +17,7 @@
    still needs a positioned parent, but that relationship is fully
    self-contained inside .hero-silk-region (which is never itself
    overflowed by anything), so it never triggers the same issue. Later
-   normal-flow siblings (Hero, then About) simply paint over this one
+   normal-flow siblings (Hero, then Work) simply paint over this one
    where they overlap — no z-index needed anywhere in this file.
 
    145svh total = Hero's own 100svh + a 45svh bleed. svh (not vh) is used

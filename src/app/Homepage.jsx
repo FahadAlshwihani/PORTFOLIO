@@ -18,8 +18,17 @@ const Homepage = () => {
   useLayoutEffect(() => {
     if (showcaseReturn) {
       window.scrollTo({ top: showcaseReturn.top, behavior: 'instant' });
-      document.getElementById('showcase-explore')?.focus({ preventScroll: true });
-      return;
+      // Fragment traversal can reset focus after React's layout effects.
+      const frame = requestAnimationFrame(() => {
+        const link = document.getElementById('showcase-explore');
+        if (!link || document.activeElement !== document.body) return;
+        link.focus({ preventScroll: true });
+        const rect = link.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > window.innerHeight) {
+          link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+      });
+      return () => cancelAnimationFrame(frame);
     }
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Scroll smoothly to section based on hash (e.g. #about)
@@ -50,14 +59,14 @@ const Homepage = () => {
       <div id="home">
         <HeroSection />
       </div>
+      <section id="projects">
+        <Projects initialSlug={showcaseReturn?.slug} />
+      </section>
       <section id="about">
         <About />
       </section>
       <section id="experience">
         <Experience />
-      </section>
-      <section id="projects">
-        <Projects initialSlug={showcaseReturn?.slug} />
       </section>
       <EndingScene skills={<section id="skills"><Skills /></section>}>
         <section id="contact">
