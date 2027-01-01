@@ -63,7 +63,7 @@
   "hero": {
     "paths": {"label":"QUICK ACCESS","experience":{"title":"Experience","description":"Roles and qualifications"},"projects":{"title":"Projects","description":"Selected engineering work"},"cv":{"title":"Résumé","description":"Download the PDF"}},
     "statement": "I design and build end-to-end digital solutions, from web applications to the infrastructure that powers them.",
-    "availability": "Open to career opportunities",
+    "availability": "Open to projects, collaborations & opportunities",
     "name": "Fahad Alshwihani",
     "positioning": "Computer Engineer · Full-Stack Developer",
     "flipLabel": "Flip Fahad’s card",

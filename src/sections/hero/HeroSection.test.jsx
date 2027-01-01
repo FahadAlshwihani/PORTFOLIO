@@ -17,6 +17,9 @@ test.each([['en', en], ['ar', ar]])('%s Hero paths navigate to their registered 
   await i18n.init({ lng, resources: { [lng]: { translation } } });
   render(<I18nextProvider i18n={i18n}><MemoryRouter><HeroSection /><Location /></MemoryRouter></I18nextProvider>);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(translation.hero.name);
+  expect(screen.getByText(lng === 'ar'
+    ? 'متاح للمشاريع والتعاون والفرص المهنية'
+    : 'Open to projects, collaborations & opportunities')).toBeVisible();
   const links = screen.getAllByRole('link');
   for (const [index, section] of ['experience', 'projects'].entries()) {
     expect(links[index]).toHaveAttribute('href', `/#${section}`);
