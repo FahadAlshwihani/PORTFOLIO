@@ -1,103 +1,74 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import PixelArrow from '../../components/ui/PixelAction/PixelArrow';
-import { usePerformanceTier } from '../../hooks/usePerformanceTier';
 import useRevealObserver from '../../hooks/useRevealObserver';
 import ArabicDisplay from '../../i18n/ArabicDisplay';
+import DepthCarousel from './DepthCarousel';
 import { getProjectPreview } from './projectMedia';
-import { projectLinkId, projectPath, rememberShowcaseScroll } from './projectNavigation';
-import './ProjectGallery.css';
+import { projectLinkId, projectPath, rememberShowcaseScroll, wrapProjectIndex } from './projectNavigation';
+import './SelectedWork.css';
 
-// Editorial order is independent of the case-page sequence.
-const gallery = [
-  ['aarc', '#91cbb6'], ['shahm-law', '#dfb891'], ['dorina-pro', '#7aaaff'],
-  ['kneeguide', '#8476d4'], ['tripsplit', '#a79ce5'], ['student-results', '#65bfbf'],
-  ['terhal', '#efb798'], ['oqol', '#d78e63'], ['codeduo', '#b98ce9'], ['social', '#d189cd'],
-];
+const number = value => String(value).padStart(2, '0');
 
-function Artwork({ project, light, onPreview }) {
-  const { t } = useTranslation();
-  const [ref, visible] = useRevealObserver(0, undefined, { once: true });
-  const [failed, setFailed] = useState(false);
-  const src = getProjectPreview(project.slug)?.src;
-  return (
-    <div ref={ref} className="gallery-stage" data-art={project.slug}
-      style={{ '--project-light': light }} data-entered={visible || undefined}>
-      {visible && (src && !failed
-        ? <img width="1280" height="720" src={src} decoding="async"
-            onLoad={onPreview} alt={t('projects.screenshotAlt', { title: project.title })} onError={() => setFailed(true)} />
-        : <span>{t('projects.previewUnavailable')}</span>)}
-      <canvas aria-hidden="true" width="1" height="1" />
-    </div>
-  );
-}
-
-export default function Projects() {
+export default function Projects({ initialSlug }) {
   const { t, i18n } = useTranslation();
   const location = useLocation();
-  const { webgl } = usePerformanceTier();
   const [host, entered] = useRevealObserver(0, undefined, { once: true });
-  const [firstPreview, setFirstPreview] = useState(null);
-  const projects = useMemo(() => t('projects.items', { returnObjects: true }), [t]);
-  const number = new Intl.NumberFormat(i18n.resolvedLanguage || i18n.language, { minimumIntegerDigits: 2 });
+  const projects = t('projects.items', { returnObjects: true });
+  const [slug, setSlug] = useState(initialSlug);
+  const active = Math.max(0, projects.findIndex(item => item.slug === slug));
+  const project = projects[active];
+  const count = projects.length;
+  const select = i => setSlug(projects[wrapProjectIndex(i, count)].slug);
+  const items = projects.map(({ title, slug }) => ({
+    slug, image: getProjectPreview(slug)?.src, alt: t('projects.previewAlt', { title })
+  }));
 
-  useEffect(() => {
-    const area = host.current;
-    if (!webgl || !area || !firstPreview || typeof IntersectionObserver === 'undefined') return undefined;
-    let stopped = false;
-    let dispose;
-    // Let the first photograph and stage lighting paint before allocating GL.
-    // With motion disabled the animation list is empty and resolves immediately.
-    async function enhance() {
-      const animations = firstPreview.getAnimations?.() || [];
-      await Promise.allSettled(animations.map(animation => animation.finished));
-      if (stopped) return;
-      const { mountGallery } = await import('./galleryRenderer');
-      if (!stopped) dispose = mountGallery(area);
-    }
-    enhance().catch(() => { /* The static artwork and links remain usable. */ });
-    return () => { stopped = true; dispose?.(); };
-  }, [webgl, firstPreview, host]);
+  return <div className="projects-section" ref={host} data-entered={entered || undefined}>
+    <header className="work-heading">
+      <h2 id="projects-showcase-title"><ArabicDisplay>{t('projects.eyebrow')}</ArabicDisplay></h2>
+      <div className="work-picker">
+        <svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M1 4h2m3 0h11M1 9h2m3 0h11M1 14h2m3 0h11"/>
+        </svg>
+        {t('projects.allProjects')}
+        <svg aria-hidden="true" viewBox="0 0 12 8" width="12" height="8" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m1 1 5 5 5-5"/></svg>
+        <select aria-label={t('projects.allProjects')} value={project.slug} onChange={e => setSlug(e.target.value)}>
+          {projects.map((item, i) => <option key={item.slug} value={item.slug}>{number(i + 1)} — {item.title}</option>)}
+        </select>
+      </div>
+    </header>
 
-  return (
-    <section data-entered={entered || undefined} className="projects-section" aria-labelledby="projects-showcase-title">
-      <header className="gallery-heading">
-        <h2 id="projects-showcase-title"><ArabicDisplay>{t('projects.eyebrow')}</ArabicDisplay></h2>
-        <bdi dir="ltr" aria-hidden="true">~/projects</bdi>
-      </header>
-      <ol className="project-gallery" ref={host}>
-        {gallery.map(([slug, light], index) => {
-          const project = projects.find(item => item.slug === slug);
-          const titleId = `work-title-${slug}`;
-          return (
-            <li key={slug} className="gallery-piece">
-              <Link id={projectLinkId(slug)} to={projectPath(slug)} state={{ showcaseDepth: 1 }}
-                aria-labelledby={`${titleId} case-${slug}`} aria-describedby={`summary-${slug}`}
-                onClick={event => {
-                  if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                    rememberShowcaseScroll(location.key, window.scrollY, slug);
-                  }
-                }}>
-                <div className="gallery-story">
-                  <div className="gallery-spec">
-                    <bdi aria-hidden="true">{number.format(index + 1)}</bdi>
-                    {project.tags.slice(0, 2).map(tag => <span key={tag}><bdi>{tag}</bdi></span>)}
-                  </div>
-                  <h3 id={titleId}>{project.title}</h3>
-                  <p id={`summary-${slug}`}><ArabicDisplay tokens>{project.subtitle}</ArabicDisplay></p>
-                </div>
-                <Artwork project={project} light={light} onPreview={event => {
-                  if (!firstPreview) setFirstPreview(event.currentTarget);
-                }} />
-                <span id={`case-${slug}`} className="pixel-action gallery-action">
-                  {t('projects.exploreProject')} <PixelArrow />
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
+    <DepthCarousel items={items} active={active} onChange={select} entered={entered}
+      label={t('projects.carouselLabel')} rtl={i18n.dir() === 'rtl'} unavailable={t('projects.previewUnavailable')} />
+
+    <div className="work-controls">
+      <button type="button" className="pixel-action work-prev" aria-label={t('projects.previousProject')}
+        onClick={() => select(active - 1)}><PixelArrow /></button>
+      <bdi dir="ltr"><strong>{number(active + 1)}</strong> / {number(count)}</bdi>
+      <div className="work-progress" aria-hidden="true">
+        {projects.map((item, i) => <span key={item.slug} data-active={i === active || undefined} />)}
+      </div>
+      <button type="button" className="pixel-action work-next" aria-label={t('projects.nextProject')}
+        onClick={() => select(active + 1)}><PixelArrow /></button>
+    </div>
+
+    <div className="work-details">
+      <div className="work-copy" aria-live="polite" aria-atomic="true">
+        <h3 id="work-title">{project.title}</h3>
+        <p><ArabicDisplay tokens>{project.subtitle}</ArabicDisplay></p>
+        <ul>{project.tags.slice(0, 3).map(tag => <li key={tag}><bdi>{tag}</bdi></li>)}</ul>
+      </div>
+      <Link id={projectLinkId(project.slug)} className="pixel-action work-case" to={projectPath(project.slug)}
+        state={{ showcaseDepth: 1 }} aria-labelledby="work-case-label work-title"
+        onClick={event => {
+          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            rememberShowcaseScroll(location.key, window.scrollY, project.slug);
+          }
+        }}>
+        <span id="work-case-label">{t('projects.exploreProject')}</span><PixelArrow />
+      </Link>
+    </div>
+  </div>;
 }

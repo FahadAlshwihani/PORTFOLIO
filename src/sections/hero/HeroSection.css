@@ -73,27 +73,40 @@
 .identity-hero[data-lanyard-input="drag"] .identity-hint-coarse { display: none; }
 @media (max-width: 600px) {
   .identity-hero {
-    --hero-card-height: min(43svh, 96vw);
+    --hero-card-height: min(43svh, max(37svh, calc(88svh - 25rem - var(--dock-inset))), 96vw);
     --hero-card-bottom: .75rem;
-    padding-block-end: max(1.25rem, env(safe-area-inset-bottom));
+    padding-block-end: var(--dock-clearance, max(1.25rem, env(safe-area-inset-bottom)));
   }
   .identity-hero-stage {
-    min-block-size: calc(max(clamp(6.25rem, 15svh, 9rem), env(safe-area-inset-top)) + var(--hero-card-height) + var(--hero-card-bottom));
+    min-block-size: calc(max(clamp(5.25rem, 11.5svh, 9rem), env(safe-area-inset-top)) + var(--hero-card-height) + var(--hero-card-bottom));
   }
-  .hero-paths { margin-block: .65rem .875rem; }
-  .hero-paths h2 { margin-block-end: .55rem; }
-  .hero-paths ul { gap: .6rem; }
+  .hero-paths { margin-block: .35rem .45rem; }
+  .hero-paths h2 { margin-block-end: .35rem; }
+  .hero-paths ul { gap: .5rem; }
   .hero-path {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     gap: .12rem .5rem;
-    padding-block: .5rem;
+    padding-block: .25rem;
   }
   .hero-path-title { grid-area: 1 / 1; }
   .hero-path code { grid-area: 1 / 2; }
   .hero-path-summary { grid-column: 1 / -1; }
-  .identity-hero-copy:lang(ar) .identity-hero-availability { margin-block-start: .875rem; }
+  .identity-hero-copy:lang(ar) .identity-hero-availability { margin-block-start: .45rem; }
 }
-@media (max-width: 600px) and (max-height: 820px) {
-  .identity-hero { --hero-card-height: min(41svh, 96vw); }
+@media (max-width: 600px) and (max-height: 720px) {
+  .identity-hero-stage {
+    min-block-size: calc(max(4.6rem, env(safe-area-inset-top)) + var(--hero-card-height) + var(--hero-card-bottom));
+  }
+  .hero-paths { margin-block-start: .15rem; }
+  .hero-paths h2 { margin-block-end: .15rem; }
+  .hero-paths ul { gap: .375rem; }
+  .hero-path { min-block-size: 44px; }
+  .hero-path-summary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

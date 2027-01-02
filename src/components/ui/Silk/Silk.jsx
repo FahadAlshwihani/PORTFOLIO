@@ -62,7 +62,7 @@ void main() {
   tex.y += 0.03 * sin(8.0 * tex.x - tOffset);
 
   float pattern = 0.6 +
-                  0.36 * sin(5.0 * (tex.x + tex.y +
+                  0.4 * sin(5.0 * (tex.x + tex.y +
                                    cos(3.0 * tex.x + 5.0 * tex.y) +
                                    0.02 * tOffset) +
                            sin(20.0 * (tex.x + tex.y - 0.1 * tOffset)));
@@ -141,7 +141,11 @@ function SilkPlane({ speed, scale, color, noiseIntensity, rotation, active, dpr,
       geometry?.dispose();
       material?.dispose();
       renderer?.dispose();
-      renderer?.forceContextLoss();
+      // Strict Mode replays this effect on the same canvas. Only lose the
+      // context if a new renderer hasn't already claimed it in this commit.
+      queueMicrotask(() => {
+        if (!surface.current) renderer?.forceContextLoss();
+      });
     };
   }, [speed, scale, color, noiseIntensity, rotation, fail]);
 
@@ -157,7 +161,7 @@ export default function Silk({ speed = 5, scale = 1, color = '#7B7481', noiseInt
 
   return (
     <div className="silk-wrapper" ref={wrapperRef}>
-      <GraphicsBoundary disabled={!webgl || reducedMotion}>
+      <GraphicsBoundary disabled={!webgl || reducedMotion} fallback={<div className="silk-still" />}>
         {fail => <SilkPlane {...{ speed, scale, color, noiseIntensity, rotation, dpr, fail }}
           active={inView || !hasScrolled} />}
       </GraphicsBoundary>

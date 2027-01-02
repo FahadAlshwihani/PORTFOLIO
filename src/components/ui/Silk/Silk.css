@@ -15,3 +15,10 @@
   width: 100% !important;
   height: 100% !important;
 }
+
+/* Static frame of the original shader, fetched only on the fallback path. */
+.silk-still {
+  position: absolute;
+  inset: 0;
+  background: url('./silk.webp') center / 100% 100% no-repeat;
+}

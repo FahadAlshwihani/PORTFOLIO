@@ -182,6 +182,7 @@
     "eyebrow": "Selected Work",
     "title": "Projects",
     "subtitle": "A deep dive into the systems I've engineered from backend architecture to live production deployments.",
+    "allProjects": "All projects",
     "carouselLabel": "Browse case studies",
     "previewUnavailable": "Preview unavailable",
     "exploreProject": "View case study",

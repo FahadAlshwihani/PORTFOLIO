@@ -1,0 +1,64 @@
+/* React Bits DepthCarousel, adapted for FYAA's landscape project media. */
+.depth-carousel {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+  aspect-ratio: 2.72;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+.depth-carousel:active { cursor: grabbing; }
+.depth-carousel:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; }
+.depth-carousel__stage {
+  position: absolute;
+  inset: 0;
+  perspective: 115cqw;
+  transform-style: preserve-3d;
+}
+.depth-carousel__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 65%;
+  aspect-ratio: 16 / 9;
+  transform: translate(-50%, -50%);
+  visibility: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--surface-panel);
+  border-radius: clamp(.5rem, 1.15vw, .95rem);
+  overflow: hidden;
+  color: var(--ink-secondary);
+}
+.depth-carousel__card:not([data-current]) { cursor: pointer; }
+.depth-carousel__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+.depth-carousel__card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(14 7 25 / var(--shade));
+  pointer-events: none;
+}
+[data-entered] .depth-carousel__card {
+  box-shadow: 0 2px 0 #494051, 0 5px 0 #1b1721, 0 1.5rem 3rem -1rem #000c;
+}
+[data-entered] .depth-carousel__card::after {
+  box-shadow: inset 0 0 0 1px #f5e8ff69, inset 0 2px 0 #ffffff2b;
+}
+@media (max-width: 45rem) {
+  .depth-carousel { width: 114%; margin-inline: -7%; aspect-ratio: 2.15; }
+  .depth-carousel__card { width: 82%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-entered] .depth-carousel__stage { animation: deal var(--motion-chapter) var(--ease-action); }
+}
+@keyframes deal { from { translate: 0 var(--motion-offset); } }

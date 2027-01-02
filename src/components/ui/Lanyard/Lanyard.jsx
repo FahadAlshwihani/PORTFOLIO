@@ -1214,11 +1214,26 @@ const InteractiveCard = ({
       clampGroup.position.copy(hang);
     };
 
-    const render = () => {
+    // Keep the print visible while the driver compiles the unchanged card
+    // materials. Poll on the existing frame subscription so loss, suspension
+    // and teardown cancel the work without a separate async polling loop.
+    let compileUntil = 0;
+    const prepare = now => {
       if (!environment) {
         environment = createStudioLight();
         scene.environment = environment;
+        compileUntil = 0;
+        if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+          renderer.compile(scene, camera);
+          compileUntil = now + 1000;
+        }
       }
+      if (now < compileUntil && renderer.info.programs.some(program => program.isReady?.() === false)) return false;
+      compileUntil = 0;
+      return true;
+    };
+
+    const render = () => {
       cardGroup.position.copy(sim.body.position);
       cardGroup.quaternion.copy(sim.body.quaternion);
       if (focusRef.current && document.activeElement === container && container.matches(':focus-visible')) {
@@ -1266,6 +1281,9 @@ const InteractiveCard = ({
 
     const tick = now => {
       if (!drawable()) { stop(); return; }
+      if (!environment || compileUntil) {
+        try { if (!prepare(now)) return; } catch { fail(); return; }
+      }
       const s = settingsRef.current;
       const hz = view.width < 768 ? Math.min(s.physicsHz, 30) : s.physicsHz;
       const elapsed = last ? (now - last) / 1000 : 1 / hz;

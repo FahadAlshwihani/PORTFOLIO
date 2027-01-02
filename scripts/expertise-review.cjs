@@ -137,29 +137,25 @@ async function captureProjects({js,wait,go,view,shot,out,events}) {
     await go('/');
     await js("localStorage.setItem('language','" + lang + "')");
     await go('/#projects');
-    await wait("document.querySelector('.gallery-stage img')?.naturalWidth > 0");
-    const paths = await js("Array.from(document.querySelectorAll('.project-gallery a'), a => a.pathname)");
+    await wait("document.querySelector('.depth-carousel [data-current] img')?.naturalWidth > 0");
+    const paths = await js("Array.from(document.querySelectorAll('.work-picker option'), option => '/projects/' + option.value)");
     if (paths.length !== 10 || new Set(paths).size !== 10 || await js('document.documentElement.scrollWidth > innerWidth')) {
-      throw Error('Unexpected gallery layout or duplicated destination');
+      throw Error('Unexpected carousel layout or duplicated destination');
     }
     rows.push({lang,w,h,paths});
     await delay(850);
-    await shot(lang + '-' + w + '-gallery');
+    await shot(lang + '-' + w + '-carousel');
   }
   await writeFile(join(out,'project-layout.json'),JSON.stringify(rows,null,2));
-  console.log('Gallery layouts:',rows.length,'browser exceptions:',events);
+  console.log('Carousel layouts:',rows.length,'browser exceptions:',events);
 }
 
 async function recordProjects({send,js,wait,go,view,shot,events}) {
   await view(1280,800);
   await go('/#projects');
-  await wait("document.querySelector('#work-aarc [data-rendered]')");
-  const point = await js("document.querySelector('#work-aarc canvas').getBoundingClientRect().toJSON()");
-  for (const offset of [.2,.5,.8]) {
-    await send('Input.dispatchMouseEvent', {type:'mouseMoved', x:point.left + point.width * offset, y:point.top + point.height/2});
-    await delay(450);
-    await shot('project-motion-' + Math.round(offset * 100));
-  }
+  await wait("document.querySelector('.depth-carousel [data-current] img')?.naturalWidth > 0");
+  await js("document.querySelector('.work-next').click()");
+  await wait("document.querySelector('#work-shahm-law')");
   await js("document.querySelector('#work-shahm-law').focus()");
   await delay(800);
   const top = await js('scrollY');
@@ -179,10 +175,12 @@ async function recordProjects({send,js,wait,go,view,shot,events}) {
 async function checkProjectTouch({send,js,wait,go,view,shot}) {
   await view(390,844,true);
   await go('/#projects');
-  await wait("document.querySelector('#work-aarc img')?.naturalWidth > 0");
-  await js("document.querySelector('#work-social .gallery-action').scrollIntoView({block:'center',behavior:'instant'})");
+  await wait("document.querySelector('.depth-carousel [data-current] img')?.naturalWidth > 0");
+  await js("const picker = document.querySelector('.work-picker select'); picker.value = 'social'; picker.dispatchEvent(new Event('change', {bubbles:true}))");
+  await wait("document.querySelector('#work-social')");
+  await js("document.querySelector('#work-social').scrollIntoView({block:'center',behavior:'instant'})");
   await delay(800);
-  const point = await js("document.querySelector('#work-social .gallery-action').getBoundingClientRect().toJSON()");
+  const point = await js("document.querySelector('#work-social').getBoundingClientRect().toJSON()");
   await shot('project-touch');
   await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:point.x + 20,y:point.y + 20}]});
   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -307,11 +305,11 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
     await wait('location.pathname==="/projects/aarc"');
     await js('history.back()');
     await wait(`location.pathname==='/' && !!document.querySelector('.avatar-home[href="/#home"]')`);
-    await show('#work-aarc');
-    await wait('!!document.querySelector("#work-aarc img")');
-    await js('document.querySelector("#work-aarc").focus()');
-    await key('Tab', 'Tab', 9);
-    await wait("document.activeElement.id==='work-shahm-law'");
+    await show('.depth-carousel');
+    await wait('!!document.querySelector(".depth-carousel [data-current] img")');
+    await js('document.querySelector(".depth-carousel").focus()');
+    await key('ArrowRight', 'ArrowRight', 39);
+    await wait("document.querySelector('#work-shahm-law')");
     await show('.skills-section');
     await wait(`${ready}>0`);
     await wait('document.querySelector(".skills-section").classList.contains("is-visible")');
@@ -332,7 +330,7 @@ async function review({ send, js, wait, go, view, shot, rect, out, mode }) {
     await wait(`${ready}===0 && !document.querySelector('.skills-section').classList.contains('is-visible')`);
     await show('.skills-section');
     await wait(`${ready}>0 && document.querySelector('.skills-section').classList.contains('is-visible')`);
-    console.log('Keyboard palette + focus, Hero drag-over-link and flip, case-study + Back, avatar Home, Spatial Gallery navigation, reversible Reveal and hidden visibility gate passed.');
+    console.log('Keyboard palette + focus, Hero drag-over-link and flip, case-study + Back, avatar Home, Depth Carousel navigation, reversible Reveal and hidden visibility gate passed.');
   }
   await go('/__expertise');
   await wait(`${ready}===4`);

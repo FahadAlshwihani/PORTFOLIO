@@ -1,6 +1,7 @@
 import ArabicDisplay from '../../i18n/ArabicDisplay';
 import { useTranslation } from 'react-i18next';
 import Reveal from '../../components/ui/Reveal/Reveal';
+import useRevealObserver from '../../hooks/useRevealObserver';
 import FlintLogo from '../../assets/images/experience/Flint.png';
 import EmaraLogo from '../../assets/images/experience/Emara.png';
 import GloriaLogo from '../../assets/images/experience/GloriaJeans.png';
@@ -19,11 +20,12 @@ const CURRENT_PATTERN = /present|حتى الآن/i;
 const LOGOS = [FlintLogo, EmaraLogo, GloriaLogo];
 
 const Experience = () => {
+  const [section, entered] = useRevealObserver(0, undefined, { once: true });
   const { t } = useTranslation();
   const items = t('experience.items', { returnObjects: true });
 
   return (
-    <section className="experience-section">
+    <section className="experience-section" ref={section}>
       <div className="experience-inner">
         {/* Same reasoning as About.jsx's eyebrow: pure class selector, so
             <p> -> <h2> is semantic-only, and it's what makes the existing
@@ -37,7 +39,7 @@ const Experience = () => {
             const isCurrent = CURRENT_PATTERN.test(item.date);
             const sentences = splitSentences(item.description);
             const isAlt = i % 2 === 1;
-            const logo = LOGOS[i];
+            const logo = entered ? LOGOS[i] : undefined;
 
             return (
               <Reveal

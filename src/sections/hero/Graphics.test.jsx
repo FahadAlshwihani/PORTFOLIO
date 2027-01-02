@@ -44,6 +44,7 @@ test.each(['missing', 'blocked', 'fails after probe'])('%s graphics keep a legib
   expect(context).toHaveBeenCalledTimes(calls);
   if (mode === 'fails after probe') expect(loseContext).toHaveBeenCalledTimes(1);
   else expect(calls).toBe(1);
+  expect(view.container.querySelector('.silk-still')).toBeInTheDocument();
   expect(view.container.querySelector('canvas')).toBeNull();
   expect(view.container.querySelector('img')).toHaveAttribute('src', '/ME.jpeg');
   for (const text of Object.values(en.hero.lanyard)) expect(screen.getByText(text)).toBeVisible();

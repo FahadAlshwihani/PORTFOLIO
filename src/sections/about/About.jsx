@@ -5,6 +5,7 @@ import { sectionDestination, sectionFocus } from '../../components/commands/comm
 import { awsCredentialUrl, professionalLinks } from '../../app/professionalProfile';
 import { projectPath } from '../projects/projectNavigation';
 import Reveal from '../../components/ui/Reveal/Reveal';
+import useRevealObserver from '../../hooks/useRevealObserver';
 import awsBadge from '../../assets/images/aws-certified-cloud-practitioner.png';
 import './About.css';
 
@@ -27,6 +28,7 @@ const coreTechnologies = {
 };
 
 const Profile = () => {
+  const [section, entered] = useRevealObserver(0, undefined, { once: true });
   const { t, i18n } = useTranslation();
   const dates = new Intl.DateTimeFormat(i18n.resolvedLanguage === 'ar' ? 'ar-SA' : 'en-US', {
     dateStyle: 'long', calendar: 'gregory', timeZone: 'UTC',
@@ -65,14 +67,14 @@ const Profile = () => {
           </div>
           </div></Reveal>
           <Reveal chapter as="section" id="certifications" className="profile-certifications" aria-labelledby="profile-certifications-title">
-            <div className="reveal-content">
+            <div className="reveal-content" ref={section}>
             <h3 id="profile-certifications-title" className="profile-meta-label">
               <ArabicDisplay>{t('profile.certifications.title')}</ArabicDisplay>
             </h3>
             <ul>
               {certifications.map(({ name, issuer, exam, badge, issued, expires, credentialUrl, profileUrl }) => (
                 <li key={name} className="profile-certification">
-                  {badge && <img src={badge} alt="" width="600" height="600" loading="lazy" />}
+                  {badge && <img src={entered ? badge : undefined} alt="" width="600" height="600" loading="lazy" />}
                   <div>
                     <strong><bdi lang="en" dir="ltr">{name}</bdi></strong>
                     {issuer && <span><bdi lang="en" dir="ltr">{issuer}</bdi></span>}
